@@ -1,9 +1,9 @@
 /* 紙の路線図風の地図（MapView.astro / public/js/trip-map.js）。ライブ表示（/legacy/）は map.css のまま */
-.map-wrap { position: relative; width: 100%; height: 70vh; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: #F2EFE6; }
-.map-wrap #map { width: 100%; height: 100%; background: #F2EFE6; font-family: var(--font-mincho); }
+.map-wrap { position: relative; width: 100%; height: 70vh; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: #F7F3E3; }
+.map-wrap #map { width: 100%; height: 100%; background: #F7F3E3; font-family: var(--font-mincho); }
 
-/* 背景タイルを生成りに寄せて薄くする（地理院の淡色地図の道路の色が、鉄道と紛れないように色を抜く） */
-.map-wrap .leaflet-tile-pane { filter: grayscale(0.9) sepia(0.25) brightness(1.05) contrast(0.9); opacity: 0.6; }
+/* 背景タイルを紙の路線図の色に（海は水色、陸は生成り。道路の色は抜く）。フィルタの中身は InkDefs.astro の #map-tone */
+.map-wrap .leaflet-tile-pane { filter: url(#map-tone); }
 
 /* 経路: 色鉛筆風（線の縁をわずかに揺らす） */
 .map-wrap .leaflet-routePane svg path { filter: url(#pencil); }

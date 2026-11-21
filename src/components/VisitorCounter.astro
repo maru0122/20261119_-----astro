@@ -1,0 +1,37 @@
+---
+// トップページの訪問者カウンター（平成の個人サイトの名残。ドット文字）。
+// 数は API（functions/api/counter.ts、Cloudflare Pages Functions ＋ KV）が持つ。
+// 同じブラウザからは1日1回だけ数える（localStorage に日付を残す）。API が無いとき（ローカル開発など）は「------」のまま。
+import { withBase } from '../lib/urls';
+const api = withBase('api/counter');
+---
+<p class="visitor-counter" data-api={api}>
+  あなたは
+  <span class="digits" aria-live="polite"><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span><span>-</span></span>
+  人目の旅人です
+</p>
+
+<script is:inline>
+  (() => {
+    const el = document.currentScript.previousElementSibling;
+    const digits = el.querySelector('.digits');
+    const today = new Date().toISOString().slice(0, 10);
+    let counted = false;
+    try { counted = localStorage.getItem('visitor-counted') === today; } catch {}
+    fetch(el.dataset.api, { method: counted ? 'GET' : 'POST', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(({ count }) => {
+        if (typeof count !== 'number') return;
+        if (!counted) { try { localStorage.setItem('visitor-counted', today); } catch {} }
+        digits.innerHTML = String(count).padStart(6, '0').split('').map((c) => `<span>${c}</span>`).join('');
+        digits.setAttribute('aria-label', String(count));
+      })
+      .catch(() => {});
+  })();
+</script>
+
+<style>
+  .visitor-counter { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 28px 0 0; font-family: var(--font-dot); font-size: 15px; color: #4A433B; }
+  .digits { display: inline-flex; gap: 2px; }
+  .digits :global(span) { background: var(--text); color: #F2E6B8; padding: 2px 6px; font-size: 18px; }
+</style>

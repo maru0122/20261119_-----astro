@@ -1,14 +1,12 @@
 ---
-// 旅のページ: きっぷ（何日かの旅は「五日間のきっぷ」、1日の旅は「硬券」）、旅の情報、地図（旅の年に合わせた背景）、日ごとの区間
+// 旅のページ: 見出し（文字だけ。題、起点 ▶ 終点と経由、旅人・期間・距離）、地図（旅の年に合わせた背景）、日ごとの区間とコメント
 import { getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import MapView from '../../components/MapView.astro';
-import Kokken from '../../components/Kokken.astro';
-import Kippu5 from '../../components/Kippu5.astro';
 import { getResolvedTrips, getStations, normDate, tripYear, type ResolvedTrip } from '../../lib/trip-data';
 import { getTravelers, liveUrl } from '../../lib/trips';
 import { stationUrl, travelerUrl, tripGeoUrl } from '../../lib/urls';
-import { eraSeason, fmtDate, fmtKm, fmtPeriod, hashOf, kanjiNum, toEra } from '../../lib/format';
+import { fmtDate, fmtKm, fmtPeriod, kanjiNum } from '../../lib/format';
 
 export async function getStaticPaths() {
   return (await getResolvedTrips()).map((trip) => ({ params: { id: trip.entry.id }, props: { trip } }));
@@ -40,28 +38,21 @@ const isEnds = (l: LegItem['leg']) => l.parts.length === 1 && !!(l.from || l.to)
 const firstName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[0]) : l.from || l.line);
 const lastName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[l.stations.length - 1]) : l.to || l.line);
 
-// きっぷ
-const no = String(hashOf(entry.id) % 100000).padStart(5, '0');
+// 見出しの「起点 ▶ 終点」と経由
 const dated = days.some((d) => d.date);
-const season = (() => { const m = toEra(trip.period?.start)?.month; return m ? ['冬', '冬', '春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬'][m - 1] : ''; })();
-const kippuDays = days.map((d) => ({ station: lastName(d.items[d.items.length - 1].leg), date: d.date }));
 const lineNames = [...new Set(legs.map((x) => x.leg.line).filter(Boolean))];
 const via = lineNames.length ? `${lineNames.slice(0, 3).join('・')}${lineNames.length > 3 ? '他' : ''}経由` : '';
+const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[legs.length - 1].leg) } : null;
 ---
 <Base title={entry.title}>
-  {legs.length > 0 && (days.length >= 2
-    ? <Kippu5
-        title="旅のきっぷ"
-        subtitle={dated ? `${season ? season + 'の' : ''}${kanjiNum(days.length)}日間` : `${kanjiNum(days.length)}つの道のり`}
-        traveler={travelerName}
-        eraText={eraSeason(trip.period?.start)}
-        no={no}
-        days={kippuDays}
-      />
-    : <Kokken from={firstName(legs[0].leg)} to={lastName(legs[legs.length - 1].leg)} via={via} traveler={travelerName} date={trip.period?.start} no={no} />)}
-
   <div class="head">
     <h1>{entry.title}</h1>
+    {ends && (
+      <p class="route">
+        <span class="ends">{ends.from}<span class="arrow">▶</span>{ends.to}</span>
+        {via && <span class="via">{via}</span>}
+      </p>
+    )}
     <p class="sub">
       {traveler && <a href={travelerUrl(traveler.id)}>{traveler.name}</a>}
       {trip.period && <span>　{fmtPeriod(trip.period)}</span>}
@@ -114,7 +105,11 @@ const via = lineNames.length ? `${lineNames.slice(0, 3).join('・')}${lineNames.
 </Base>
 
 <style>
-  .head { margin: 28px 0 18px; }
+  .head { margin: 8px 0 18px; }
+  .route { margin: 4px 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+  .route .ends { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; }
+  .route .arrow { font-size: 14px; margin: 0 12px; color: var(--text-sub); vertical-align: 3px; }
+  .route .via { font-size: 15px; color: var(--text-sub); letter-spacing: 0.1em; }
   .note { font-size: 12px; margin-top: 6px; }
   .warn { color: var(--ink-red); font-size: 13px; }
   .diary { margin: 0 0 24px; }
@@ -123,12 +118,12 @@ const via = lineNames.length ? `${lineNames.slice(0, 3).join('・')}${lineNames.
   .legs { list-style: none; margin: 0; padding: 0; }
   .legs li { padding: 10px 0; border-bottom: 1px dotted var(--rule); }
   .leg-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-  .line { min-width: 8em; color: var(--text-sub); font-size: 14px; }
-  .ft { font-size: 18px; font-weight: 600; letter-spacing: 0.05em; }
+  .line { min-width: 7em; color: var(--text-sub); font-size: 17px; }
+  .ft { font-size: 20px; font-weight: 600; letter-spacing: 0.05em; }
   .arrow { font-size: 12px; margin: 0 8px; color: var(--text-sub); }
-  .km { color: var(--text-sub); font-size: 13px; margin-left: auto; font-family: var(--font-dating); }
-  .comment { margin: 4px 0 0 8em; font-family: var(--font-hand); color: #4A433B; }
-  details { margin: 4px 0 0 8em; font-size: 13px; color: var(--text-sub); }
+  .km { color: var(--text-sub); font-size: 17px; margin-left: auto; font-family: var(--font-dating); }
+  .comment { margin: 6px 0 2px 7em; padding: 4px 12px; font-family: var(--font-hand); font-size: 17px; color: #4A433B; background: var(--note-paper); border-left: 3px solid #c9b98f; }
+  details { margin: 4px 0 0 7em; font-size: 14px; color: var(--text-sub); }
   summary { cursor: pointer; }
   .stations { margin: 4px 0; line-height: 2; }
   @media (max-width: 640px) {

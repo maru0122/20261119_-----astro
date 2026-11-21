@@ -2,6 +2,7 @@
 // トップ: 更新履歴と、すべての旅を重ねた地図
 import Base from '../layouts/Base.astro';
 import MapView from '../components/MapView.astro';
+import VisitorCounter from '../components/VisitorCounter.astro';
 import updates from '../data/updates.json';
 import { getResolvedTrips } from '../lib/trip-data';
 import { allGeoUrl, tripUrl, tripsUrl } from '../lib/urls';
@@ -30,8 +31,10 @@ const recent = (await getResolvedTrips())
     ))}
   </ul>
   <p><a href={tripsUrl()}>旅の一覧へ</a></p>
+
+  <VisitorCounter />
 </Base>
 
 <style>
-  .date { display: inline-block; min-width: 9em; color: #aaa; }
+  .date { display: inline-block; min-width: 9em; color: var(--text-sub); }
 </style>
