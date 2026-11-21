@@ -1,0 +1,66 @@
+/* 紙の路線図風の地図（MapView.astro / public/js/trip-map.js）。ライブ表示（/legacy/）は map.css のまま */
+.map-wrap { position: relative; width: 100%; height: 70vh; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: #F2EFE6; }
+.map-wrap #map { width: 100%; height: 100%; background: #F2EFE6; font-family: var(--font-mincho); }
+
+/* 背景タイルを生成りに寄せて薄くする（地理院の淡色地図の道路の色が、鉄道と紛れないように色を抜く） */
+.map-wrap .leaflet-tile-pane { filter: grayscale(0.9) sepia(0.25) brightness(1.05) contrast(0.9); opacity: 0.6; }
+
+/* 経路: 色鉛筆風（線の縁をわずかに揺らす） */
+.map-wrap .leaflet-routePane svg path { filter: url(#pencil); }
+
+.map-wrap .leaflet-popup-content-wrapper, .map-wrap .leaflet-popup-tip { background: var(--note-paper); color: var(--text); border: 1px solid var(--rule); border-radius: 3px; box-shadow: 0 3px 10px rgba(80,60,20,.2); }
+.map-wrap .leaflet-popup-content { font-family: var(--font-mincho); font-size: 13px; line-height: 1.6; }
+.map-wrap .leaflet-popup-content b { color: var(--text); }
+.map-wrap .leaflet-control-attribution { background: rgba(244,238,220,.85); font-size: 10px; }
+.map-wrap .leaflet-control-attribution a { color: var(--link); }
+.map-wrap .leaflet-bar a { background: var(--paper); color: var(--text); border-bottom-color: var(--rule); }
+
+/* 駅名（背景の駅） */
+.map-wrap .station-label {
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  color: var(--text) !important; font-size: 11px !important; font-weight: 600 !important; font-family: var(--font-mincho);
+  text-shadow: 0 0 2px #F4EEDC, 0 0 2px #F4EEDC, 0 0 3px #F4EEDC, 0 0 4px #F4EEDC;
+  pointer-events: none;
+}
+.map-wrap .station-label::before { display: none !important; }
+
+/* 路線にマウスを近づけたときの路線名 */
+.map-wrap .line-hover {
+  background: var(--note-paper) !important; color: var(--text) !important; border: 1px solid var(--text-sub) !important;
+  border-radius: 2px !important; font-size: 12px !important; padding: 2px 8px !important; font-family: var(--font-mincho); box-shadow: none !important;
+}
+
+/* 経路の起点・終点の駅名（駅名標風） */
+.map-wrap .route-station-label {
+  background: #fff !important; border: 1.5px solid var(--text) !important; color: var(--text) !important;
+  font-family: var(--font-mincho); font-size: 15px !important; font-weight: 800 !important; letter-spacing: .1em;
+  padding: 1px 8px !important; border-radius: 2px !important; box-shadow: 0 1px 0 rgba(0,0,0,.15) !important; pointer-events: none;
+}
+.map-wrap .route-station-label::before { display: none !important; }
+
+/* コメントの付箋 */
+.map-wrap .route-comment {
+  background: var(--note-paper) !important; color: var(--text) !important; border: 1px solid #c9b98f !important;
+  border-radius: 2px !important; font-family: var(--font-hand); font-size: 14px !important; padding: 4px 10px !important;
+  white-space: normal !important; width: max-content; max-width: 220px; box-shadow: 0 2px 6px rgba(80,60,20,.18) !important;
+}
+.map-wrap .route-comment.leaflet-tooltip-top::before { border-top-color: #c9b98f !important; }
+
+/* 経路パネル */
+.map-wrap #route-panel {
+  position: absolute; top: 10px; right: 10px; z-index: 1000; width: 250px; max-height: calc(100% - 20px); overflow-y: auto;
+  background: rgba(251,248,239,.95); color: var(--text); border: 1px solid var(--rule); border-radius: 3px;
+  padding: 8px 12px; font-size: 13px; box-shadow: 0 3px 10px rgba(80,60,20,.15);
+}
+.map-wrap #route-panel h4 { margin: 0 0 4px; font-size: 13px; letter-spacing: .3em; color: var(--text-sub); font-weight: 600; }
+.map-wrap #route-panel .rt { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.map-wrap #route-panel .sw { width: 22px; height: 6px; border-radius: 3px; flex: none; opacity: .8; }
+.map-wrap #route-panel .rt a { color: var(--text); cursor: pointer; text-decoration: underline dotted; }
+.map-wrap #route-panel .total { font-weight: 800; font-size: 15px; margin: 2px 0 6px; }
+.map-wrap #route-panel .km { margin-left: auto; color: var(--text-sub); white-space: nowrap; font-size: 12px; }
+.map-wrap #route-panel .warn { color: var(--ink-red); font-size: 12px; margin: 3px 0; }
+.map-wrap #route-panel .live { display: inline-block; margin-top: 6px; color: var(--link); font-size: 12px; }
+
+@media (max-width: 640px) {
+  .map-wrap #route-panel { width: auto; left: 54px; max-height: 40%; font-size: 12px; }
+}

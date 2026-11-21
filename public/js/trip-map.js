@@ -22,8 +22,10 @@
     const STATION_BASE = mapEl.dataset.stationBase || '';
 
     const map = L.map('map', { preferCanvas: true }).setView([35.6812, 139.7671], 13);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        attribution: '&copy; Esri / 国土数値情報（鉄道データ）', maxZoom: 16
+    // 背景: 地理院タイル（淡色地図）。CSS（paper-map.css）で生成りに寄せている
+    L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> / 国土数値情報（鉄道データ）',
+        maxZoom: 18, minZoom: 5
     }).addTo(map);
 
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -34,14 +36,15 @@
     const goneThen = y => YEAR !== null && y !== null && y !== undefined && y < YEAR;
     const aliveThen = y => YEAR !== null && y !== null && y !== undefined && y >= YEAR;
 
-    // ---------- 背景: 路線（basemap.js と同じ配色。経路があるので薄く表示） ----------
+    // ---------- 背景: 路線（紙の時刻表の路線図風: JR は太線、私鉄は細線、新幹線は別色、廃線は薄いグレーの点線） ----------
     const baseRenderer = L.canvas({ tolerance: 6 });
     function makeLine(l) {
         const isJR = (l.c || '').includes('旅客鉄道');
         const dashed = l.s && !aliveThen(l.y);
-        const style = dashed
-            ? { color: '#ff66cc', weight: 2.5, dashArray: '6 6', opacity: 0.5 }
-            : { color: isJR ? '#00ffcc' : '#ff7700', weight: 2.5, opacity: 0.3 };
+        const style = dashed ? { color: '#8f897f', weight: 1.5, dashArray: '3 4', opacity: 0.75 }
+            : l.o === '1' ? { color: '#1F3550', weight: 3, opacity: 0.5 }
+            : isJR ? { color: '#3d3833', weight: 2.6, opacity: 0.6 }
+            : { color: '#6b635a', weight: 1.3, opacity: 0.6 };
         const pl = L.polyline(l.p, { ...style, renderer: baseRenderer });
         pl.bindPopup(`<b>${esc(l.c)}</b><br>${esc(l.n)}${l.s ? '<br>(' + esc(l.s) + ')' : ''}`);
         pl.bindTooltip(`${esc(l.n)}（${esc(l.c)}）${l.s ? ' ' + esc(l.s) : ''}`, { sticky: true, className: 'line-hover', direction: 'top' });
@@ -101,9 +104,9 @@
             if (!bounds.contains([lat, lng])) continue;
             const abolished = abolishedFlag && !aliveThen(y);
             const marker = L.circleMarker([lat, lng], {
-                pane: 'stationPane', renderer: stationRenderer, radius: 5,
-                fillColor: abolished ? '#ff66cc' : '#ffffff', color: abolished ? '#ff66cc' : '#00ffff',
-                weight: 2, opacity: 1, fillOpacity: 0.9
+                pane: 'stationPane', renderer: stationRenderer, radius: 4,
+                fillColor: abolished ? '#e8e2d2' : '#ffffff', color: abolished ? '#8f897f' : '#2A2622',
+                weight: 1.5, opacity: 1, fillOpacity: 1
             });
             marker.bindTooltip(esc(name), { permanent: true, direction: 'right', offset: [6, 0], className: 'station-label' });
             const link = hasPage && STATION_BASE ? `<br><a href="${esc(STATION_BASE + encodeURIComponent(id))}/">駅のページへ</a>` : '';
@@ -127,7 +130,7 @@
     // 異なる色の経路が重なる区間を、各色の線を横に並べて上描きする
     const overlayGroup = L.layerGroup().addTo(map);
     let overlayRuns = [];
-    const BASE_W = 6;
+    const BASE_W = 7;
     function updateOverlay(routes) {
         const on = routes.filter(r => r.on);
         const pk = p => p[0].toFixed(4) + ',' + p[1].toFixed(4);
@@ -173,7 +176,7 @@
         overlayRuns.forEach(({ run, colors }) => {
             const n = colors.length, w = BASE_W / n;
             colors.forEach((col, j) => overlayGroup.addLayer(L.polyline(offsetLine(run, (j - (n - 1) / 2) * w), {
-                color: col, weight: w, opacity: 1, renderer: routeRenderer, interactive: false, lineCap: 'butt'
+                color: col, weight: w, opacity: 0.8, renderer: routeRenderer, interactive: false, lineCap: 'butt'
             })));
         });
     }
@@ -185,13 +188,13 @@
             const users = [leg.user1, leg.user2].filter(Boolean).join(' / ');
             for (const pts of leg.parts) {
                 segs.push({ pts, color: leg.color });
-                const pl = L.polyline(pts, { color: leg.color, weight: 6, opacity: 0.95, renderer: routeRenderer });
+                const pl = L.polyline(pts, { color: leg.color, weight: 7, opacity: 0.7, lineCap: 'round', lineJoin: 'round', renderer: routeRenderer });
                 pl.bindPopup(`<b>${esc(r.name)}</b>${leg.date ? '<br>' + esc(leg.date) : ''}${users ? '<br>' + esc(users) : ''}<br>${esc(leg.line || '(路線自動)')} ${esc(leg.from)}${leg.from || leg.to ? '〜' : '全線'}${esc(leg.to)}`);
                 pl.bindTooltip(`${esc(r.name)}　${leg.line ? esc(leg.line) + ' ' : ''}${esc(leg.from)}${leg.from || leg.to ? '〜' : ''}${esc(leg.to)}`, { sticky: true, className: 'line-hover' });
                 layer.addLayer(pl);
             }
             for (const lb of leg.labels) { // 起点・終点の駅名を大きく表示
-                const m = L.circleMarker(lb.at, { pane: 'stationPane', renderer: stationRenderer, radius: 7, fillColor: '#fff', fillOpacity: 1, color: leg.color, weight: 3 });
+                const m = L.circleMarker(lb.at, { pane: 'stationPane', renderer: stationRenderer, radius: 6, fillColor: '#fff', fillOpacity: 1, color: '#2A2622', weight: 2 });
                 m.bindTooltip(esc(lb.name), { permanent: true, direction: 'top', offset: [0, -8], className: 'route-station-label' });
                 layer.addLayer(m);
             }
@@ -243,8 +246,8 @@
         routes.forEach(r => routeGroup.addLayer(r.layer));
         renderPanel(routes, data.warnings || []);
         if (data.center) { // 駅ページ: 駅を中心に表示し、駅に印をつける
-            map.setView(data.center, 15);
-            L.circleMarker(data.center, { pane: 'stationPane', renderer: stationRenderer, radius: 9, fillColor: '#fff', fillOpacity: 1, color: '#00ffcc', weight: 4, interactive: false }).addTo(map);
+            map.setView(data.center, 14);
+            L.circleMarker(data.center, { pane: 'stationPane', renderer: stationRenderer, radius: 9, fillColor: '#fff', fillOpacity: 1, color: '#5B3F86', weight: 4, interactive: false }).addTo(map);
         } else {
             const all = L.featureGroup(routes.map(r => r.layer)).getBounds();
             if (all.isValid()) map.fitBounds(all, { padding: [40, 40] });

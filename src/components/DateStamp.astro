@@ -1,0 +1,51 @@
+---
+// 丸印（日付印）: 二重円。上の弧に駅名、中央の帯に日付（元号の頭文字つき）、下の弧に旅人名。数は表示しない。
+import { hashOf, stampDate, fmtDate } from '../lib/format';
+
+interface Props {
+  station: string;
+  date?: string;
+  traveler: string;
+  size?: number;
+  /** インクの色（CSS の色。既定は紫） */
+  ink?: string;
+  faded?: boolean;
+}
+const { station, date = '', traveler, size = 112, ink = 'var(--ink-purple)', faded = false } = Astro.props;
+const h = hashOf(`${station}|${date}|${traveler}`);
+const rotate = (h % 15) - 7; // -7〜7度
+const filter = `url(#ink-${h % 4})`;
+const top = `${station}駅`;
+// 弧に収まるよう、文字数に応じて小さくする
+const topSize = Math.min(17, 118 / top.length);
+const topSpacing = top.length <= 5 ? 3 : Math.max(0, 3 - (top.length - 5));
+const botSize = Math.min(12, 120 / Math.max(1, traveler.length));
+const label = `${station}駅 ${fmtDate(date) || '日付不明'} ${traveler}の日付印`;
+---
+<svg
+  class="date-stamp"
+  width={size}
+  height={size}
+  viewBox="0 0 150 150"
+  role="img"
+  aria-label={label}
+  style={`transform:rotate(${rotate}deg);color:${ink};${faded ? 'opacity:.8;' : ''}`}
+>
+  <g filter={filter}>
+    <g fill="none" stroke="currentColor">
+      <circle cx="75" cy="75" r="70" stroke-width="3" />
+      <circle cx="75" cy="75" r="64" stroke-width="1" />
+      <line x1="13" y1="62" x2="137" y2="62" stroke-width="1.2" />
+      <line x1="13" y1="88" x2="137" y2="88" stroke-width="1.2" />
+    </g>
+    <g fill="currentColor">
+      <text font-family="Shippori Mincho, serif" font-weight="800" font-size={topSize} letter-spacing={topSpacing}>
+        <textPath href="#stamp-arc-top" startOffset="50%" text-anchor="middle">{top}</textPath>
+      </text>
+      <text x="75" y="82" font-family="Courier Prime, monospace" font-weight="700" font-size="19" text-anchor="middle" xml:space="preserve">{stampDate(date)}</text>
+      <text font-family="Shippori Mincho, serif" font-weight="600" font-size={botSize} letter-spacing="2">
+        <textPath href="#stamp-arc-bottom" startOffset="50%" text-anchor="middle">{traveler}</textPath>
+      </text>
+    </g>
+  </g>
+</svg>

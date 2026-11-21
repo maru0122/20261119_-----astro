@@ -54,7 +54,8 @@ export interface ResolvedTrip {
   passes: Array<StationPass & { stationId: string }>;
 }
 
-const PALETTE = ['#ff4d4d', '#4da6ff', '#ffd24d', '#b366ff', '#4dff88', '#ff80bf', '#ff9933', '#33dddd'];
+// 経路の色（色鉛筆）。CSV の color 列があればそちらを使う
+const PALETTE = ['#C0392B', '#2E6DA4', '#D4A017', '#6C4A9E', '#3F8A4F', '#C25B8A', '#D9782D', '#2F8C88'];
 const ALONG_M = 150; // 経路からこの距離以内の駅を「通った駅」とする
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 const roundPts = (pts: LatLng[]) => pts.map(([a, b]) => [r5(a), r5(b)] as LatLng);
@@ -301,7 +302,7 @@ export interface StationRecord {
 }
 interface LinesGeo {
   features: Array<{
-    properties: { line: string; company: string; status: string; abolishedYear: number | null };
+    properties: { line: string; company: string; operatorType: string; status: string; abolishedYear: number | null };
     geometry: { coordinates: Array<[number, number]> };
   }>;
 }
@@ -350,10 +351,10 @@ function getTileIndex() {
 }
 export const baseTileKeys = () => [...getTileIndex().keys()].sort();
 
-// 線: { i: 通し番号（区画をまたぐ線の重複を除くため）, n: 路線名, c: 会社名, s: 廃止の表示, y: 廃止年, p: [[緯度,経度],…] }
+// 線: { i: 通し番号（区画をまたぐ線の重複を除くため）, n: 路線名, c: 会社名, o: 事業者種別（1 は新幹線）, s: 廃止の表示, y: 廃止年, p: [[緯度,経度],…] }
 const lineRow = (i: number, coords: Array<[number, number]>) => {
   const pr = loadBase().lines.features[i].properties;
-  return { i, n: pr.line, c: pr.company, s: pr.status, y: pr.abolishedYear, p: coords.map(([lng, lat]) => [lat, lng]) };
+  return { i, n: pr.line, c: pr.company, o: pr.operatorType, s: pr.status, y: pr.abolishedYear, p: coords.map(([lng, lat]) => [lat, lng]) };
 };
 
 /** 1区画分: 線と駅（駅: [緯度, 経度, 駅名, 廃止?, stationId, 路線名, 駅ページあり?, 廃止年]） */
@@ -378,7 +379,7 @@ export function baseOverview() {
   const props = new Map<string, LinesGeo['features'][number]['properties']>();
   for (const f of lines.features) {
     const pr = f.properties;
-    const k = [pr.line, pr.company, pr.status, pr.abolishedYear].join('|');
+    const k = [pr.line, pr.company, pr.operatorType, pr.status, pr.abolishedYear].join('|');
     if (!groups.has(k)) { groups.set(k, []); props.set(k, pr); }
     groups.get(k)!.push(f.geometry.coordinates);
   }
@@ -389,7 +390,7 @@ export function baseOverview() {
     const p = chainParts(parts)
       .map((c) => simplifyDeg(c, OVERVIEW_DEG).map(([x, y]) => [r3(y), r3(x)] as [number, number]))
       .filter((c) => c.length >= 2 && !(c.length === 2 && c[0][0] === c[1][0] && c[0][1] === c[1][1]));
-    if (p.length) out.push({ n: pr.line, c: pr.company, s: pr.status, y: pr.abolishedYear, p });
+    if (p.length) out.push({ n: pr.line, c: pr.company, o: pr.operatorType, s: pr.status, y: pr.abolishedYear, p });
   }
   return { tile: TILE, tiles: baseTileKeys(), lines: out };
 }

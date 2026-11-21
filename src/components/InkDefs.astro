@@ -1,0 +1,30 @@
+---
+// 日付印のインクのかすれ（feTurbulence + feDisplacementMap + ノイズのマスク）と、丸印の弧。
+// ページに1回だけ置く（Base.astro）。印ごとに ink-0〜ink-3 のどれかを使い、かすれ方を変える。
+const filters = [
+  { seed: 3, mseed: 8, scale: 2.5, freq: 0.8, mfreq: 0.05, cut: 2.6 },
+  { seed: 11, mseed: 21, scale: 2, freq: 0.9, mfreq: 0.07, cut: 2.7 },
+  { seed: 19, mseed: 31, scale: 2, freq: 0.9, mfreq: 0.06, cut: 2.3 },
+  { seed: 5, mseed: 13, scale: 2.5, freq: 0.8, mfreq: 0.05, cut: 2.5 },
+];
+---
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    {filters.map((f, i) => (
+      <filter id={`ink-${i}`} x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency={f.freq} numOctaves="2" seed={f.seed} result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale={f.scale} xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feTurbulence type="fractalNoise" baseFrequency={f.mfreq} numOctaves="2" seed={f.mseed} result="m" />
+        <feColorMatrix in="m" type="matrix" values={`0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 ${f.cut}`} result="mask" />
+        <feComposite in="d" in2="mask" operator="in" />
+      </filter>
+    ))}
+    <!-- 地図の経路を色鉛筆風に（線の縁をわずかに揺らす） -->
+    <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <path id="stamp-arc-top" d="M 28,75 A 47,47 0 0 1 122,75" />
+    <path id="stamp-arc-bottom" d="M 17,75 A 58,58 0 0 0 133,75" />
+  </defs>
+</svg>

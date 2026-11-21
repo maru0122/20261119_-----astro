@@ -1,0 +1,66 @@
+---
+// 硬券（エドモンソン券）: 1日の旅の顔。起点 ▶ 終点、経由、旅人、朱のダッチング（和暦の日付）と番号。
+import { datingDate } from '../lib/format';
+
+interface Props {
+  from: string;
+  to: string;
+  via?: string;
+  traveler: string;
+  date?: string;
+  no: string;
+  kind?: string; // 片道 など
+}
+const { from, to, via, traveler, date, no, kind = '片道' } = Astro.props;
+const big = Math.max(from.length, to.length) > 4;
+---
+<div class="desk">
+  <div class="kokken" role="img" aria-label={`旅のきっぷ ${from}から${to}まで${via ? ' ' + via : ''} 旅人 ${traveler}`}>
+    <div class="notch" aria-hidden="true"></div>
+    <div class="row top">
+      <span class="title">旅のきっぷ</span>
+      <span class="kind">{kind}</span>
+    </div>
+    <div class="route">
+      <div class={`names ${big ? 'small' : ''}`}>
+        <span>{from}</span><span class="arrow">▶</span><span>{to}</span>
+      </div>
+      {via && <span class="via">{via}</span>}
+    </div>
+    <div class="row bottom">
+      <span class="traveler">旅人　{traveler}</span>
+      <span class="dating">
+        <span class="date">{datingDate(date)}</span>
+        <span class="no">No.{no}</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .desk { background: var(--desk); padding: 32px 16px; display: flex; justify-content: center; border-radius: 4px; }
+  .kokken {
+    position: relative; width: 100%; max-width: 640px; aspect-ratio: 690 / 360; box-sizing: border-box;
+    padding: clamp(14px, 4%, 30px) clamp(16px, 5.5%, 40px); border-radius: 6px;
+    background:
+      repeating-linear-gradient(45deg, var(--ticket-green-pattern) 0 1px, transparent 1px 7px),
+      repeating-linear-gradient(-45deg, rgba(70,120,70,0.10) 0 1px, transparent 1px 7px),
+      var(--ticket-green);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.08), 0 12px 28px rgba(80,60,20,0.18);
+    display: flex; flex-direction: column; justify-content: space-between;
+    container-type: inline-size;
+  }
+  .notch { position: absolute; top: 0; left: 24%; width: 24px; height: 14px; background: var(--desk); clip-path: polygon(0 0, 100% 0, 72% 100%, 28% 100%); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .title { font-size: clamp(13px, 2.6cqw, 17px); font-weight: 600; letter-spacing: 0.4em; }
+  .kind { font-size: clamp(12px, 2.2cqw, 15px); letter-spacing: 0.3em; border: 1px solid var(--text); padding: 2px 10px; }
+  .route { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .names { display: flex; align-items: center; gap: 4cqw; font-size: 10cqw; font-weight: 800; letter-spacing: 0.12em; line-height: 1.1; }
+  .names.small { font-size: 7cqw; letter-spacing: 0.06em; }
+  .arrow { font-size: 3.8cqw; }
+  .via { font-size: clamp(12px, 2.8cqw, 19px); letter-spacing: 0.4em; text-align: center; }
+  .traveler { font-size: clamp(12px, 2.6cqw, 18px); letter-spacing: 0.15em; }
+  .dating { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-family: var(--font-dating); font-weight: 700; color: var(--ink-red); }
+  .date { font-size: clamp(18px, 4.6cqw, 32px); letter-spacing: 0.06em; opacity: 0.88; white-space: pre; }
+  .no { font-size: clamp(11px, 2cqw, 14px); letter-spacing: 0.1em; }
+</style>

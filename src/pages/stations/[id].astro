@@ -1,11 +1,12 @@
 ---
-// 駅ページ（誰かが通った駅だけ生成する）: 駅名標風の見出し、小さな地図、この駅を通った旅人、駅ノート（Step 6 まで表示だけ）
+// 駅ページ（誰かが通った駅だけ生成する）。デザイン案「駅ページでの見え方」（Station.dc.html）に合わせる。
+// 駅名標風の見出し → のりば（路線ごとの隣の駅）→ 小さな地図 → この駅を通った旅人（日付印）→ 駅ノート（Step 6 まで表示だけ）
 import Base from '../../layouts/Base.astro';
 import MapView from '../../components/MapView.astro';
+import DateStamp from '../../components/DateStamp.astro';
 import { getResolvedTrips, getStationPasses, getStations, stationMap, ROLE_LABEL, type StationPass } from '../../lib/trip-data';
 import { getTravelers } from '../../lib/trips';
 import { stationUrl, travelerUrl, tripUrl } from '../../lib/urls';
-import { fmtDate } from '../../lib/format';
 
 export async function getStaticPaths() {
   const passes = await getStationPasses();
@@ -20,65 +21,160 @@ const pages = new Set(Object.keys(await getStationPasses()));
 const travelers = await getTravelers();
 const tripTitle = new Map((await getResolvedTrips()).map((t) => [t.entry.id, t.entry.title]));
 const mapData = await stationMap(id);
-const linkOrName = (sid: string) => ({ sid, name: stations.get(sid)?.name ?? sid, page: pages.has(sid) });
+const nb = (sid: string) => ({ sid, name: stations.get(sid)?.name ?? sid, page: pages.has(sid) });
+
+// 駅名標に出す路線: 現役の JR を優先（無ければ現役のもの、それも無ければ最初の路線）
+const lines = st.lines;
+const primary = lines.find((l) => !l.abolished && l.company.includes('旅客鉄道') && !l.line.includes('新幹線'))
+  ?? lines.find((l) => !l.abolished) ?? lines[0];
+
+// 訪問者カウンター（平成の個人サイトの名残）: この駅を通った旅人の数を、雰囲気として4桁で出す
+const visitors = new Set(passes.map((p) => p.traveler)).size;
+const counter = String(visitors).padStart(4, '0').split('');
+
+// 日付印は年代順。数が多いときは年代ごとの帯にまとめる
+const items = passes.map((p) => {
+  const tr = travelers.get(p.traveler);
+  return { ...p, name: tr?.name ?? p.traveler, author: tr?.kind === 'author', year: p.date.slice(0, 4) };
+});
+const grouped = items.length > 12;
+const bands: Array<{ label: string; items: typeof items }> = [];
+for (const it of items) {
+  const label = grouped ? (it.year ? `${it.year.slice(0, 3)}0年代` : '日付不明') : '';
+  if (!bands.length || bands[bands.length - 1].label !== label) bands.push({ label, items: [] });
+  bands[bands.length - 1].items.push(it);
+}
 ---
 <Base title={`${st.name}駅`}>
-  <div class="ekimei">
-    <h1>{st.name}</h1>
-    {st.kana && <div class="kana">{st.kana}</div>}
-    <table class="lines">
-      {st.lines.map((l) => (
-        <tr class={l.abolished ? 'abolished' : ''}>
-          <td class="prev">
-            {l.prev.map(linkOrName).map((x, i) => <>{i > 0 && '・'}{x.page ? <a href={stationUrl(x.sid)}>← {x.name}</a> : <span class="muted">← {x.name}</span>}</>)}
-          </td>
-          <td class="ln">{l.line}<span class="co">{l.company}</span>{l.abolished && <span class="co">（{l.abolishedYear ? `${l.abolishedYear}年` : ''}廃止）</span>}</td>
-          <td class="next">
-            {l.next.map(linkOrName).map((x, i) => <>{i > 0 && '・'}{x.page ? <a href={stationUrl(x.sid)}>{x.name} →</a> : <span class="muted">{x.name} →</span>}</>)}
-          </td>
-        </tr>
-      ))}
-    </table>
-  </div>
+  <header class="station-head">
+    <div class="name-block">
+      <h1>{st.name}</h1>
+      {st.kana && <span class="kana">{st.kana}</span>}
+    </div>
+    <div class="counter" aria-label={`この駅を訪れた人 ${visitors}`}>
+      <span>この駅を訪れた人</span>
+      <span class="digits" aria-hidden="true">{counter.map((c) => <span>{c}</span>)}</span>
+    </div>
+  </header>
+
+  {primary && (
+    <nav class="ekimeihyo" aria-label={`${primary.line}の隣の駅`}>
+      <div class="board">
+        <span class="board-name">{st.name}</span>
+        <div class="bar">
+          <span class="prev">{primary.prev.map(nb).map((x) => x.page ? <a href={stationUrl(x.sid)}>← {x.name}</a> : <span>← {x.name}</span>)}</span>
+          <span class="next">{primary.next.map(nb).map((x) => x.page ? <a href={stationUrl(x.sid)}>{x.name} →</a> : <span>{x.name} →</span>)}</span>
+        </div>
+        <span class="board-line">{primary.line}{primary.abolished && `（${primary.abolishedYear ? primary.abolishedYear + '年' : ''}廃止）`}</span>
+      </div>
+    </nav>
+  )}
 
   {st.abolished && <p class="closed">この駅は{st.abolishedYear ? `${st.abolishedYear}年に` : ''}廃止されました。</p>}
 
-  <MapView data={mapData} panel={false} height="45vh" />
+  {lines.length > 1 && (
+    <section aria-labelledby="norba">
+      <h2 id="norba">のりば</h2>
+      <ul class="plain lines">
+        {lines.map((l) => (
+          <li class={l.abolished ? 'abolished' : ''}>
+            <span class="prev">{l.prev.map(nb).map((x, i) => <>{i > 0 && '・'}{x.page ? <a href={stationUrl(x.sid)}>← {x.name}</a> : <span class="muted">← {x.name}</span>}</>)}</span>
+            <span class="ln">{l.line}<small>{l.company}{l.abolished && `（${l.abolishedYear ? l.abolishedYear + '年' : ''}廃止）`}</small></span>
+            <span class="next">{l.next.map(nb).map((x, i) => <>{i > 0 && '・'}{x.page ? <a href={stationUrl(x.sid)}>{x.name} →</a> : <span class="muted">{x.name} →</span>}</>)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 
-  <h2>この駅を通った旅人</h2>
-  <ul class="plain">
-    {passes.map((p) => {
-      const tr = travelers.get(p.traveler);
-      return (
-        <li>
-          <span class="date">{fmtDate(p.date) || '日付不明'}</span>
-          {tr ? <a href={travelerUrl(tr.id)}>{tr.name}</a> : p.traveler}
-          <span class="role">{ROLE_LABEL[p.role]}</span>
-          <a href={tripUrl(p.trip)}>{tripTitle.get(p.trip) ?? p.trip}</a>
-          {p.line && <span class="muted">　{p.line}</span>}
-        </li>
-      );
-    })}
-  </ul>
+  <div class="map"><MapView data={mapData} panel={false} height="42vh" /></div>
 
-  <h2>駅ノート</h2>
-  {st.abolished
-    ? <p class="muted">この駅のノートは閉じられています。</p>
-    : <p class="muted">まだ書き込みはありません。書き込みは翌朝、ノートに綴じられます。</p>}
+  <section aria-labelledby="travelers">
+    <h2 id="travelers">この駅を通った旅人</h2>
+    {bands.map((band) => (
+      <div class="band">
+        {band.label && <h3>{band.label}</h3>}
+        <ul class="stamps">
+          {band.items.map((p) => (
+            <li>
+              <a class="stamp-link" href={tripUrl(p.trip)} title={tripTitle.get(p.trip) ?? p.trip}>
+                <DateStamp station={st.name} date={p.date} traveler={p.name} faded={p.author} />
+              </a>
+              <span class="year">{p.year || '—'}</span>
+              <span class="cap"><a href={travelerUrl(p.traveler)}>{p.name}</a>　{ROLE_LABEL[p.role]}</span>
+              <a class="trip" href={tripUrl(p.trip)}>{tripTitle.get(p.trip) ?? p.trip}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+
+  <section aria-labelledby="note">
+    <div class="note-head">
+      <h2 id="note">駅ノート</h2>
+      {!st.abolished && <span class="sub">書き込みは翌朝、ノートに綴じられます</span>}
+    </div>
+    <div class={`note ${st.abolished ? 'closed-note' : ''}`}>
+      {st.abolished
+        ? <p>この駅のノートは閉じられています。読むことだけができます。</p>
+        : <p>まだ書き込みはありません。</p>}
+    </div>
+    {!st.abolished && (
+      <div class="note-actions">
+        <button type="button" disabled>ノートに書く（準備中）</button>
+      </div>
+    )}
+  </section>
 </Base>
 
 <style>
-  .ekimei { text-align: center; margin-bottom: 16px; }
-  .ekimei h1 { font-size: 34px; letter-spacing: .2em; }
-  .kana { color: #aaa; }
-  table.lines { margin: 12px auto 0; border-collapse: collapse; font-size: 14px; }
-  table.lines td { padding: 4px 10px; border-top: 1px solid #333; vertical-align: top; }
-  td.prev { text-align: right; min-width: 9em; }
-  td.next { text-align: left; min-width: 9em; }
-  td.ln { text-align: center; color: #ccc; white-space: nowrap; }
-  .co { display: block; font-size: 11px; color: #888; }
-  tr.abolished td { opacity: .6; }
-  .closed { text-align: center; color: #ffb74d; }
-  .date { display: inline-block; min-width: 8.5em; color: #aaa; }
-  .role { display: inline-block; margin: 0 10px; padding: 0 6px; border: 1px solid #666; border-radius: 10px; font-size: 12px; color: #ddd; }
+  .station-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 3px double var(--text); padding-bottom: 16px; }
+  .name-block { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  .station-head h1 { font-size: clamp(40px, 9vw, 64px); letter-spacing: 0.14em; margin: 0; line-height: 1.2; }
+  .kana { font-size: 17px; letter-spacing: 0.3em; color: var(--text-sub); }
+  .counter { display: flex; align-items: center; gap: 10px; font-family: var(--font-dot); font-size: 14px; color: #4A433B; }
+  .digits { display: flex; gap: 2px; }
+  .digits span { background: var(--text); color: var(--paper); padding: 2px 5px; }
+
+  .ekimeihyo { margin: 24px 0 8px; display: flex; justify-content: center; }
+  .board { width: min(100%, 560px); background: #fff; border: 1px solid var(--rule); box-shadow: 0 2px 6px rgba(80,60,20,.12); padding: 14px 0 10px; text-align: center; }
+  .board-name { display: block; font-size: 30px; font-weight: 800; letter-spacing: 0.3em; padding-left: .3em; }
+  .bar { position: relative; display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 6px 14px; border-top: 6px solid var(--ink-navy); font-size: 15px; }
+  .bar .prev, .bar .next { display: flex; flex-direction: column; gap: 2px; }
+  .bar .next { align-items: flex-end; }
+  .board-line { display: block; font-size: 12px; color: var(--text-sub); letter-spacing: 0.2em; margin-top: 4px; }
+  .closed { text-align: center; color: var(--ink-red); letter-spacing: 0.1em; }
+
+  .lines li { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: baseline; font-size: 14px; }
+  .lines .prev { text-align: right; }
+  .lines .ln { text-align: center; white-space: nowrap; }
+  .lines .ln small { display: block; font-size: 11px; color: var(--text-sub); }
+  .lines li.abolished { opacity: .6; }
+
+  .map { margin-top: 28px; }
+
+  .band h3 { margin: 18px 0 6px; font-size: 15px; color: var(--text-sub); letter-spacing: 0.2em; }
+  .stamps { list-style: none; margin: 0; padding: 4px 2px 12px; display: flex; flex-wrap: wrap; gap: 28px 44px; }
+  .stamps li { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 132px; text-align: center; }
+  .stamp-link { display: block; line-height: 0; }
+  .year { font-size: 15px; font-weight: 600; }
+  .cap { font-size: 13px; color: var(--text-sub); }
+  .trip { font-size: 12px; }
+
+  .note-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .note { min-height: 180px; box-sizing: border-box; padding: 0 28px; background: repeating-linear-gradient(to bottom, transparent 0 35px, var(--note-rule) 35px 36px), var(--note-paper); box-shadow: 0 4px 12px rgba(80,60,20,0.10); font-family: var(--font-hand); font-size: 18px; line-height: 36px; color: #2B2A33; }
+  .note p { margin: 0; padding-top: 0; }
+  .closed-note { opacity: .75; }
+  .note-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+  .note-actions button { font-family: var(--font-mincho); font-size: 15px; letter-spacing: 0.2em; color: var(--text); background: transparent; border: 1px solid var(--text); padding: 10px 22px; min-height: 44px; }
+  .note-actions button:disabled { opacity: .55; cursor: not-allowed; }
+
+  @media (max-width: 640px) {
+    .stamps { flex-wrap: nowrap; overflow-x: auto; gap: 24px; scroll-snap-type: x proximity; }
+    .stamps li { flex: none; scroll-snap-align: start; }
+    .lines li { grid-template-columns: 1fr; gap: 2px; text-align: left; }
+    .lines .prev, .lines .ln { text-align: left; }
+    .note { padding: 0 16px; font-size: 16px; }
+  }
 </style>

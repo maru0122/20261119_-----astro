@@ -1,0 +1,68 @@
+---
+// 五日間のきっぷ: 何日かの旅の顔。左に旅の名前と旅人、右に日ごとの枠と、その日に着いた駅の日付印。
+import DateStamp from './DateStamp.astro';
+
+interface Props {
+  title: string;      // 旅のきっぷ
+  subtitle: string;   // 夏の五日間
+  traveler: string;
+  eraText: string;    // 平成六年 夏
+  no: string;
+  days: Array<{ station: string; date?: string }>;
+}
+const { title, subtitle, traveler, eraText, no, days } = Astro.props;
+const cols = Math.max(days.length, 3);
+---
+<div class="desk">
+  <div class="kippu">
+    <div class="left">
+      <div class="names">
+        <span class="title">{title}</span>
+        <span class="subtitle">{subtitle}</span>
+      </div>
+      <div class="meta">
+        <span>{traveler} の旅</span>
+        {eraText && <span class="era">{eraText}</span>}
+        <span class="no">No.{no}</span>
+      </div>
+    </div>
+    <div class="days" style={`--cols:${cols}`}>
+      {days.map((d, i) => (
+        <div class="day">
+          <span class="n">{i + 1}</span>
+          <DateStamp station={d.station} date={d.date} traveler={traveler} size={104} />
+        </div>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style>
+  .desk { background: var(--desk); padding: 32px 16px; border-radius: 4px; overflow-x: auto; }
+  .kippu {
+    min-width: min(100%, 640px); box-sizing: border-box; padding: 28px 32px; border-radius: 6px; color: #22313D;
+    background:
+      repeating-linear-gradient(45deg, var(--ticket-blue-pattern) 0 1px, transparent 1px 7px),
+      repeating-linear-gradient(-45deg, rgba(50,90,120,0.08) 0 1px, transparent 1px 7px),
+      var(--ticket-blue);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.08), 0 12px 28px rgba(60,60,40,0.18);
+    display: flex; gap: 32px;
+  }
+  .left { flex: none; width: 220px; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; border-right: 1px solid rgba(34,49,61,0.35); padding-right: 24px; }
+  .names { display: flex; flex-direction: column; gap: 10px; }
+  .title { font-size: 34px; font-weight: 800; letter-spacing: 0.12em; line-height: 1.1; }
+  .subtitle { font-size: 19px; letter-spacing: 0.3em; }
+  .meta { display: flex; flex-direction: column; gap: 6px; font-size: 16px; letter-spacing: 0.15em; }
+  .era { font-size: 14px; letter-spacing: 0.2em; color: #4A5B68; }
+  .no { font-family: var(--font-dating); font-weight: 700; font-size: 13px; color: var(--ink-red); letter-spacing: 0.1em; }
+  .days { flex: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(118px, 1fr)); gap: 10px; }
+  .day { position: relative; min-height: 180px; border: 1.5px solid rgba(34,49,61,0.55); display: flex; align-items: center; justify-content: center; }
+  .day:nth-child(even) :global(.date-stamp) { margin-top: 36px; }
+  .day:nth-child(3n) :global(.date-stamp) { margin-top: -24px; }
+  .n { position: absolute; top: 6px; left: 9px; font-size: 14px; font-weight: 600; }
+  @media (max-width: 640px) {
+    .kippu { flex-direction: column; padding: 20px; }
+    .left { width: auto; border-right: none; border-bottom: 1px solid rgba(34,49,61,0.35); padding: 0 0 16px; }
+    .days { grid-template-columns: repeat(var(--cols), 118px); overflow-x: auto; }
+  }
+</style>

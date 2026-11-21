@@ -1,0 +1,24 @@
+/* 色と書体のトークン（PROJECT_PLAN.md 4章） */
+:root {
+  --paper: #F4EEDC;        /* ページの地 */
+  --desk: #E9E2CF;         /* 切符を置く机、外側の地 */
+  --text: #2A2622;         /* 本文 */
+  --text-sub: #5E564C;     /* 補足 */
+  --rule: rgba(42, 38, 34, 0.18);
+  --link: #7a3a2a;
+  --link-hover: #5a2a1e;
+  --ticket-green: #DCEAD2;
+  --ticket-green-pattern: rgba(70, 120, 70, 0.16);
+  --ticket-blue: #DCE6EC;
+  --ticket-blue-pattern: rgba(50, 90, 120, 0.14);
+  --ink-purple: #5B3F86;   /* 日付印（標準） */
+  --ink-red: #B5352A;      /* ダッチング、切符番号 */
+  --ink-navy: #1F3550;     /* 日付印（別案） */
+  --note-paper: #FBF8EF;
+  --note-rule: #B9CCDA;    /* 駅ノートの罫線（36px 間隔） */
+
+  --font-mincho: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --font-dating: 'Courier Prime', 'Courier New', monospace;
+  --font-hand: 'Klee One', var(--font-mincho);
+  --font-dot: 'DotGothic16', monospace;
+}

@@ -1,12 +1,14 @@
 ---
-// 旅のページ: 旅の情報、地図（旅の年に合わせた背景）、日ごとの区間（駅ページへのリンクつき）
+// 旅のページ: きっぷ（何日かの旅は「五日間のきっぷ」、1日の旅は「硬券」）、旅の情報、地図（旅の年に合わせた背景）、日ごとの区間
 import { getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import MapView from '../../components/MapView.astro';
+import Kokken from '../../components/Kokken.astro';
+import Kippu5 from '../../components/Kippu5.astro';
 import { getResolvedTrips, getStations, normDate, tripYear, type ResolvedTrip } from '../../lib/trip-data';
 import { getTravelers, liveUrl } from '../../lib/trips';
 import { stationUrl, travelerUrl, tripGeoUrl } from '../../lib/urls';
-import { fmtDate, fmtKm, fmtPeriod } from '../../lib/format';
+import { eraSeason, fmtDate, fmtKm, fmtPeriod, hashOf, kanjiNum, toEra } from '../../lib/format';
 
 export async function getStaticPaths() {
   return (await getResolvedTrips()).map((trip) => ({ params: { id: trip.entry.id }, props: { trip } }));
@@ -15,61 +17,88 @@ export async function getStaticPaths() {
 const { trip } = Astro.props as { trip: ResolvedTrip };
 const { entry } = trip;
 const traveler = (await getTravelers()).get(entry.traveler);
+const travelerName = traveler?.name ?? entry.traveler;
 const stations = getStations();
 const year = tripYear(trip);
 const md = await getEntry('trips', entry.id);
 const Body = md ? (await render(md)).Content : null;
+const name = (id: string) => stations.get(id)?.name ?? id;
 
 // 日ごとの区間（CSV の行の順）。日付が無い行は経路名でまとめる
-const legs = trip.routes
+type LegItem = { leg: ResolvedTrip['routes'][number]['legs'][number]; route: string };
+const legs: LegItem[] = trip.routes
   .flatMap((r) => r.legs.map((leg) => ({ leg, route: r.name })))
   .sort((a, b) => a.leg.rowNo - b.leg.rowNo);
-const days: Array<{ label: string; items: typeof legs }> = [];
+const days: Array<{ label: string; date: string; items: LegItem[] }> = [];
 for (const it of legs) {
   const d = normDate(it.leg.date);
   const label = d ? fmtDate(d) : it.route;
-  if (!days.length || days[days.length - 1].label !== label) days.push({ label, items: [] });
+  if (!days.length || days[days.length - 1].label !== label) days.push({ label, date: d, items: [] });
   days[days.length - 1].items.push(it);
 }
-const name = (id: string) => stations.get(id)?.name ?? id;
-const isEnds = (l: (typeof legs)[number]['leg']) => l.parts.length === 1 && !!(l.from || l.to);
+const isEnds = (l: LegItem['leg']) => l.parts.length === 1 && !!(l.from || l.to);
+const firstName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[0]) : l.from || l.line);
+const lastName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[l.stations.length - 1]) : l.to || l.line);
+
+// きっぷ
+const no = String(hashOf(entry.id) % 100000).padStart(5, '0');
+const dated = days.some((d) => d.date);
+const season = (() => { const m = toEra(trip.period?.start)?.month; return m ? ['冬', '冬', '春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬'][m - 1] : ''; })();
+const kippuDays = days.map((d) => ({ station: lastName(d.items[d.items.length - 1].leg), date: d.date }));
+const lineNames = [...new Set(legs.map((x) => x.leg.line).filter(Boolean))];
+const via = lineNames.length ? `${lineNames.slice(0, 3).join('・')}${lineNames.length > 3 ? '他' : ''}経由` : '';
 ---
 <Base title={entry.title}>
-  <h1>{entry.title}</h1>
-  <p class="sub">
-    {traveler && <a href={travelerUrl(traveler.id)}>{traveler.name}</a>}
-    {trip.period && <span>　{fmtPeriod(trip.period)}</span>}
-    {entry.ticket && <span>　{entry.ticket}</span>}
-    <span>　{fmtKm(trip.routes.reduce((s, r) => s + r.total, 0))}</span>
-  </p>
-  {entry.source && <p class="sub">出典：{entry.source.book}{entry.source.pages && `（${entry.source.pages}）`}</p>}
-  {entry.description && <p>{entry.description}</p>}
+  {legs.length > 0 && (days.length >= 2
+    ? <Kippu5
+        title="旅のきっぷ"
+        subtitle={dated ? `${season ? season + 'の' : ''}${kanjiNum(days.length)}日間` : `${kanjiNum(days.length)}つの道のり`}
+        traveler={travelerName}
+        eraText={eraSeason(trip.period?.start)}
+        no={no}
+        days={kippuDays}
+      />
+    : <Kokken from={firstName(legs[0].leg)} to={lastName(legs[legs.length - 1].leg)} via={via} traveler={travelerName} date={trip.period?.start} no={no} />)}
+
+  <div class="head">
+    <h1>{entry.title}</h1>
+    <p class="sub">
+      {traveler && <a href={travelerUrl(traveler.id)}>{traveler.name}</a>}
+      {trip.period && <span>　{fmtPeriod(trip.period)}</span>}
+      {entry.ticket && <span>　{entry.ticket}</span>}
+      <span>　{fmtKm(trip.routes.reduce((s, r) => s + r.total, 0))}</span>
+    </p>
+    {entry.source && <p class="sub">出典：{entry.source.book}{entry.source.pages && `（${entry.source.pages}）`}</p>}
+    {entry.description && <p>{entry.description}</p>}
+  </div>
   {Body && <div class="diary"><Body /></div>}
 
   <MapView geoUrl={tripGeoUrl(entry.id)} liveUrl={liveUrl(entry)} />
-  {year && <p class="muted note">背景の路線は {year}年 に合わせています（それより前に廃止された線は出していません）。ただし開業年のデータが無いため、その後に開業した線も出ています。</p>}
+  {year && <p class="sub note">背景の路線は {year}年 に合わせています（それより前に廃止された線は出していません）。開業年のデータが無いため、その後に開業した線も出ています。</p>}
 
-  {trip.warnings.length > 0 && (
-    <ul class="warn">{trip.warnings.map((w) => <li>⚠ {w}</li>)}</ul>
-  )}
+  {trip.warnings.length > 0 && <ul class="warn">{trip.warnings.map((w) => <li>{w}</li>)}</ul>}
 
-  <h2>区間</h2>
-  {days.map((day) => (
+  <h2>道のり</h2>
+  {days.map((day, di) => (
     <section class="day">
-      <h3>{day.label}</h3>
-      <ul class="plain">
+      <h3><span class="dn">{dated ? `${kanjiNum(di + 1)}日目` : ''}</span>{day.label}</h3>
+      <ol class="legs">
         {day.items.map(({ leg }) => {
           const first = isEnds(leg) ? leg.stations[0] : null;
           const last = isEnds(leg) ? leg.stations[leg.stations.length - 1] : null;
           const mid = isEnds(leg) ? leg.stations.slice(1, -1) : leg.stations;
           return (
             <li>
-              <span class="line">{leg.line || '（路線自動）'}</span>
-              {first ? <a href={stationUrl(first)}>{name(first)}</a> : <span>{leg.from || '全線'}</span>}
-              {(leg.from || leg.to) && ' → '}
-              {last ? <a href={stationUrl(last)}>{name(last)}</a> : <span>{leg.to}</span>}
-              <span class="km">{fmtKm(leg.length)}</span>
-              {leg.comment && <div class="comment">{leg.comment}</div>}
+              <div class="leg-main">
+                <span class="line">{leg.line || '（路線の指定なし）'}</span>
+                <span class="ft">
+                  {first ? <a href={stationUrl(first)}>{name(first)}</a> : <span>{leg.from || '全線'}</span>}
+                  {(leg.from || leg.to) && <span class="arrow">▶</span>}
+                  {last ? <a href={stationUrl(last)}>{name(last)}</a> : <span>{leg.to}</span>}
+                </span>
+                <span class="km">{fmtKm(leg.length)}</span>
+              </div>
+              {leg.comment && <p class="comment">{leg.comment}</p>}
               {mid.length > 0 && (
                 <details>
                   <summary>途中の駅（{mid.length}）</summary>
@@ -79,19 +108,31 @@ const isEnds = (l: (typeof legs)[number]['leg']) => l.parts.length === 1 && !!(l
             </li>
           );
         })}
-      </ul>
+      </ol>
     </section>
   ))}
 </Base>
 
 <style>
+  .head { margin: 28px 0 18px; }
   .note { font-size: 12px; margin-top: 6px; }
-  .warn { color: #ffb74d; font-size: 13px; }
-  .day h3 { font-size: 16px; margin: 20px 0 4px; color: #ccc; }
-  .line { display: inline-block; min-width: 7em; color: #aaa; margin-right: 8px; }
-  .km { color: #aaa; margin-left: 10px; font-size: 13px; }
-  .comment { color: #e6c35c; font-size: 13px; margin-left: 7em; }
-  details { margin-left: 7em; font-size: 13px; color: #aaa; }
-  .stations { margin: 4px 0; }
-  .diary { margin: 12px 0 20px; }
+  .warn { color: var(--ink-red); font-size: 13px; }
+  .diary { margin: 0 0 24px; }
+  .day h3 { margin: 26px 0 6px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+  .dn { display: inline-block; min-width: 4.5em; color: var(--text-sub); font-weight: 400; }
+  .legs { list-style: none; margin: 0; padding: 0; }
+  .legs li { padding: 10px 0; border-bottom: 1px dotted var(--rule); }
+  .leg-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .line { min-width: 8em; color: var(--text-sub); font-size: 14px; }
+  .ft { font-size: 18px; font-weight: 600; letter-spacing: 0.05em; }
+  .arrow { font-size: 12px; margin: 0 8px; color: var(--text-sub); }
+  .km { color: var(--text-sub); font-size: 13px; margin-left: auto; font-family: var(--font-dating); }
+  .comment { margin: 4px 0 0 8em; font-family: var(--font-hand); color: #4A433B; }
+  details { margin: 4px 0 0 8em; font-size: 13px; color: var(--text-sub); }
+  summary { cursor: pointer; }
+  .stations { margin: 4px 0; line-height: 2; }
+  @media (max-width: 640px) {
+    .comment, details { margin-left: 0; }
+    .km { margin-left: 0; }
+  }
 </style>

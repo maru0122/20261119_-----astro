@@ -1,0 +1,32 @@
+---
+// 小判印: 二重楕円で「乗車／下車／乗換／通過／泊」。駅との関わり方を示す。
+import { hashOf } from '../lib/format';
+
+interface Props {
+  label: string;
+  size?: number; // 幅（px）
+  ink?: string;
+  seed?: string;
+}
+const { label, size = 64, ink = 'var(--ink-purple)', seed = '' } = Astro.props;
+const h = hashOf(label + seed);
+const rotate = (h % 11) - 5;
+const one = label.length === 1;
+---
+<svg
+  class="role-stamp"
+  width={size}
+  height={(size * 80) / 120}
+  viewBox="0 0 120 80"
+  role="img"
+  aria-label={`${label}印`}
+  style={`transform:rotate(${rotate}deg);color:${ink}`}
+>
+  <g filter={`url(#ink-${h % 4})`}>
+    <g fill="none" stroke="currentColor">
+      <ellipse cx="60" cy="40" rx="55" ry="35" stroke-width="2.5" />
+      <ellipse cx="60" cy="40" rx="49" ry="29" stroke-width="1" />
+    </g>
+    <text x="60" y={one ? 50 : 49} fill="currentColor" font-family="Shippori Mincho, serif" font-weight="800" font-size={one ? 30 : 26} text-anchor="middle" letter-spacing={one ? 0 : 6}>{label}</text>
+  </g>
+</svg>
