@@ -325,61 +325,128 @@ export const tripYear = (t: ResolvedTrip): number | null => {
   return y > 0 ? y : null;
 };
 
-// ---------- 地図の背景（範囲内の路線と駅を切り出す） ----------
-export interface BaseOptions {
-  /** 旅の年。指定すると、その年より前に廃止された線・駅は出さず、その年より後に廃止されたものは現役として描く */
-  year?: number | null;
-  /** 駅ページがある stationId（地図の駅から駅ページへリンクする） */
-  pages?: Set<string>;
+// ---------- 地図の背景（全国を区画に分けて配信する） ----------
+// 地図は画面に入った区画（TILE 度四方）だけを読み込む（public/js/trip-map.js）。
+// 引いた表示（ズーム9未満）では、強く簡略化した全国の概略図（overview）を使う。
+// 旅の年に合わせた絞り込み（年代表示）は、読み込んだ後にブラウザで行う（廃止年 y を渡す）。
+export const TILE = 0.5;
+const OVERVIEW_DEG = 0.004; // 概略図の簡略化（約400m）
+const tileKey = (lng: number, lat: number) => Math.floor(lng / TILE) + "_" + Math.floor(lat / TILE);
+
+let tileIndex: Map<string, { lines: number[]; stations: number[] }> | null = null;
+function getTileIndex() {
+  if (tileIndex) return tileIndex;
+  const { lines, stations } = loadBase();
+  const idx = new Map<string, { lines: number[]; stations: number[] }>();
+  const at = (k: string) => { let v = idx.get(k); if (!v) idx.set(k, (v = { lines: [], stations: [] })); return v; };
+  lines.features.forEach((f, i) => { // 線の外接矩形にかかる区画すべてに入れる（区画をまたぐ長い線でも途切れない）
+    let w = 180, e = -180, s = 90, n = -90;
+    for (const [x, y] of f.geometry.coordinates) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+    for (let x = Math.floor(w / TILE); x <= Math.floor(e / TILE); x++)
+      for (let y = Math.floor(s / TILE); y <= Math.floor(n / TILE); y++) at(x + "_" + y).lines.push(i);
+  });
+  stations.forEach((st, i) => at(tileKey(st.lng, st.lat)).stations.push(i));
+  return (tileIndex = idx);
 }
-function cutBase(inside: (lng: number, lat: number) => boolean, opt: BaseOptions) {
-  const { lines: geo, stations } = loadBase();
-  const year = opt.year ?? null;
-  const gone = (y: number | null) => year !== null && y !== null && y < year;
-  const lines = geo.features
-    .filter((f) => !gone(f.properties.abolishedYear) && f.geometry.coordinates.some(([lng, lat]) => inside(lng, lat)))
-    .map((f) => {
-      const y = f.properties.abolishedYear;
-      const aliveThen = year !== null && y !== null && y >= year;
-      // s: 廃止線として点線で描くときの表示（空なら実線）、x: 補足（その年には現役だった線の廃止年など）
-      return {
-        n: f.properties.line, c: f.properties.company,
-        s: aliveThen ? '' : f.properties.status, x: aliveThen ? f.properties.status : '',
-        p: f.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
-      };
-    });
-  const rows = stations
-    .filter((st) => !gone(st.abolishedYear) && inside(st.lng, st.lat))
-    .map((st) => {
-      const aliveThen = year !== null && st.abolishedYear !== null && st.abolishedYear >= year;
-      return [st.lat, st.lng, st.name, st.abolished && !aliveThen ? 1 : 0, st.id,
-        st.lines.map((l) => l.line).join('・'), opt.pages?.has(st.id) ? 1 : 0];
-    });
-  return { lines, stations: rows };
+export const baseTileKeys = () => [...getTileIndex().keys()].sort();
+
+// 線: { i: 通し番号（区画をまたぐ線の重複を除くため）, n: 路線名, c: 会社名, s: 廃止の表示, y: 廃止年, p: [[緯度,経度],…] }
+const lineRow = (i: number, coords: Array<[number, number]>) => {
+  const pr = loadBase().lines.features[i].properties;
+  return { i, n: pr.line, c: pr.company, s: pr.status, y: pr.abolishedYear, p: coords.map(([lng, lat]) => [lat, lng]) };
+};
+
+/** 1区画分: 線と駅（駅: [緯度, 経度, 駅名, 廃止?, stationId, 路線名, 駅ページあり?, 廃止年]） */
+export function baseTile(key: string, pages: Set<string>) {
+  const { lines, stations } = loadBase();
+  const t = getTileIndex().get(key)!;
+  return {
+    lines: t.lines.map((i) => lineRow(i, lines.features[i].geometry.coordinates)),
+    stations: t.stations.map((j) => {
+      const st = stations[j];
+      return [st.lat, st.lng, st.name, st.abolished ? 1 : 0, st.id, st.lines.map((l) => l.line).join("・"), pages.has(st.id) ? 1 : 0, st.abolishedYear];
+    }),
+  };
 }
 
-/** 経路の周り（約10km）の背景 */
-export function routesBase(routes: ResolvedRoute[], opt: BaseOptions = {}) {
-  // 経路が通るマス目（約10km四方）と、その周り1マスに入る路線・駅だけを含める
-  const C = 0.1;
-  const cells = new Set<string>();
-  for (const r of routes) for (const l of r.legs) for (const p of l.parts) {
-    for (let i = 0; i < p.length; i++) {
-      // 頂点の間が長い区間でも途切れないよう、マス目より細かく補間する
-      const [aLat, aLng] = p[i], [bLat, bLng] = p[Math.min(i + 1, p.length - 1)];
-      const steps = Math.ceil(Math.max(Math.abs(bLat - aLat), Math.abs(bLng - aLng)) / (C / 2)) || 1;
-      for (let k = 0; k <= steps; k++) {
-        const cx = Math.floor((aLng + ((bLng - aLng) * k) / steps) / C), cy = Math.floor((aLat + ((bLat - aLat) * k) / steps) / C);
-        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) cells.add(cx + dx + ',' + (cy + dy));
-      }
-    }
+/** 全国の概略図（引いた表示用）と、区画の一覧。
+ *  同じ路線（路線名・会社・廃止状態）の短い区間を端点でつなげて長い線にしてから簡略化する（データを小さくするため）。
+ *  線: { n, c, s, y, p: [[[緯度,経度],…], …] }（複数の線） */
+export function baseOverview() {
+  const { lines } = loadBase();
+  const groups = new Map<string, Array<Array<[number, number]>>>();
+  const props = new Map<string, LinesGeo['features'][number]['properties']>();
+  for (const f of lines.features) {
+    const pr = f.properties;
+    const k = [pr.line, pr.company, pr.status, pr.abolishedYear].join('|');
+    if (!groups.has(k)) { groups.set(k, []); props.set(k, pr); }
+    groups.get(k)!.push(f.geometry.coordinates);
   }
-  if (!cells.size) return { lines: [], stations: [] };
-  return cutBase((lng, lat) => cells.has(Math.floor(lng / C) + ',' + Math.floor(lat / C)), opt);
+  const r3 = (v: number) => Math.round(v * 1e3) / 1e3;
+  const out = [];
+  for (const [k, parts] of groups) {
+    const pr = props.get(k)!;
+    const p = chainParts(parts)
+      .map((c) => simplifyDeg(c, OVERVIEW_DEG).map(([x, y]) => [r3(y), r3(x)] as [number, number]))
+      .filter((c) => c.length >= 2 && !(c.length === 2 && c[0][0] === c[1][0] && c[0][1] === c[1][1]));
+    if (p.length) out.push({ n: pr.line, c: pr.company, s: pr.status, y: pr.abolishedYear, p });
+  }
+  return { tile: TILE, tiles: baseTileKeys(), lines: out };
 }
 
-/** 駅ページの小さな地図: 駅の周り（約2km）の背景と、この駅を通った旅の線（周辺だけ） */
-export async function stationMap(stationId: string, pages: Set<string>) {
+/** 端点を共有する線をつなげる（貪欲法） */
+function chainParts(parts: Array<Array<[number, number]>>): Array<Array<[number, number]>> {
+  const ek = (q: [number, number]) => q[0].toFixed(4) + ',' + q[1].toFixed(4);
+  const at = new Map<string, number[]>();
+  parts.forEach((c, i) => {
+    for (const q of [c[0], c[c.length - 1]]) { const k = ek(q); if (!at.has(k)) at.set(k, []); at.get(k)!.push(i); }
+  });
+  const used = new Uint8Array(parts.length);
+  const take = (k: string) => {
+    const i = (at.get(k) || []).find((j) => !used[j]);
+    if (i === undefined) return null;
+    used[i] = 1;
+    return parts[i];
+  };
+  const out: Array<Array<[number, number]>> = [];
+  for (let i = 0; i < parts.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    let chain = parts[i].slice();
+    for (let nx = take(ek(chain[chain.length - 1])); nx; nx = take(ek(chain[chain.length - 1]))) { // 後ろへ伸ばす
+      chain = chain.concat(ek(nx[0]) === ek(chain[chain.length - 1]) ? nx.slice(1) : nx.slice().reverse().slice(1));
+    }
+    for (let nx = take(ek(chain[0])); nx; nx = take(ek(chain[0]))) { // 前へ伸ばす
+      chain = (ek(nx[nx.length - 1]) === ek(chain[0]) ? nx.slice(0, -1) : nx.slice().reverse().slice(0, -1)).concat(chain);
+    }
+    out.push(chain);
+  }
+  return out;
+}
+
+function simplifyDeg(pts: Array<[number, number]>, tol: number): Array<[number, number]> {
+  if (pts.length <= 2) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack: Array<[number, number]> = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [s, e] = stack.pop()!;
+    const [ax, ay] = pts[s], [bx, by] = pts[e];
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    let best = -1, bd = tol;
+    for (let i = s + 1; i < e; i++) {
+      const [px, py] = pts[i];
+      const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+      const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      if (d > bd) { bd = d; best = i; }
+    }
+    if (best >= 0) { keep[best] = 1; stack.push([s, best], [best, e]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+/** 駅ページの小さな地図: この駅を通った旅の線（駅の周り約2kmだけ）。背景は区画から読み込む */
+export async function stationMap(stationId: string) {
   const st = getStations().get(stationId)!;
   const dLat = 0.02, dLng = 0.025;
   const box = { s: st.lat - dLat, n: st.lat + dLat, w: st.lng - dLng, e: st.lng + dLng };
@@ -406,7 +473,6 @@ export async function stationMap(stationId: string, pages: Set<string>) {
     center: [st.lat, st.lng] as LatLng,
     routes,
     warnings: [] as string[],
-    base: cutBase((lng, lat) => inBox(lat, lng), { pages }),
   };
 }
 

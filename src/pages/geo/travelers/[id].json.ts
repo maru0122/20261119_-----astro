@@ -1,6 +1,6 @@
-// /geo/travelers/<id>.json : 旅人の旅を全部重ねた地図（旅ごとに1色）
+// /geo/travelers/<id>.json : 旅人の旅を全部重ねた地図（旅ごとに1色）。背景は /geo/base/ の区画から読む
 import type { APIRoute } from 'astro';
-import { getResolvedTrips, routesBase, stationPageIds, tripsAsRoutes } from '../../../lib/trip-data';
+import { getResolvedTrips, tripsAsRoutes } from '../../../lib/trip-data';
 import { getTravelers } from '../../../lib/trips';
 
 export async function getStaticPaths() {
@@ -8,7 +8,6 @@ export async function getStaticPaths() {
 }
 
 export const GET: APIRoute = async ({ params }) => {
-  const routes = tripsAsRoutes((await getResolvedTrips()).filter((t) => t.entry.traveler === params.id));
-  const body = { routes, warnings: [], base: routesBase(routes, { pages: await stationPageIds() }) };
+  const body = { routes: tripsAsRoutes((await getResolvedTrips()).filter((t) => t.entry.traveler === params.id)), warnings: [] };
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 };

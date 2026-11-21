@@ -19,7 +19,7 @@ const st = stations.get(id)!;
 const pages = new Set(Object.keys(await getStationPasses()));
 const travelers = await getTravelers();
 const tripTitle = new Map((await getResolvedTrips()).map((t) => [t.entry.id, t.entry.title]));
-const mapData = await stationMap(id, pages);
+const mapData = await stationMap(id);
 const linkOrName = (sid: string) => ({ sid, name: stations.get(sid)?.name ?? sid, page: pages.has(sid) });
 ---
 <Base title={`${st.name}駅`}>

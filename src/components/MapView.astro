@@ -24,6 +24,7 @@ const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : '';
     data-live={liveUrl}
     data-panel={panel ? undefined : 'off'}
     data-station-base={withBase('stations/')}
+    data-base-url={withBase('geo/base/')}
   ></div>
 </div>
 {data && <script type="application/json" id="map-data" set:html={json} />}

@@ -1,18 +1,22 @@
 // 地図（旅・旅人・全体・駅ページ共通）。ビルド時に計算した JSON を読んで描く。
-// 描画と UI は public/js/routes.js と同じ（経路計算だけをビルド時に移した）。背景の路線・駅は周辺だけを JSON に含めている。
+// 描画と UI は public/js/routes.js と同じ（経路計算だけをビルド時に移した）。
+// 背景の路線・駅は、全国を 0.5度四方に分けた区画（/geo/base/<区画>.json）のうち、画面に入ったものだけを読み込む。
+// 引いた表示（ズーム9未満）では、全国の概略図（/geo/base/overview.json）を使う。
 //
 // <div id="map"> の data 属性:
 //   data-geo="URL"          JSON の URL（または data-json="要素id" でページに埋め込んだ JSON）
+//   data-base-url="/geo/base/"  背景の区画の置き場所
 //   data-live="URL"         パネルに「最新のシートで表示（ライブ）」を出す
 //   data-panel="off"        経路パネルを出さない
 //   data-station-base="/stations/"  地図の駅から駅ページへリンクする
-// JSON: { routes, warnings, base: { lines, stations }, center?: [lat,lng] }
+// JSON: { routes, warnings, year?: 旅の年（年代表示）, center?: [lat,lng]（駅ページ） }
 (function () {
     'use strict';
 
     const mapEl = document.getElementById('map');
     const GEO_URL = mapEl.dataset.geo;
     const JSON_EL = mapEl.dataset.json;
+    const BASE_URL = mapEl.dataset.baseUrl || '';
     const LIVE_URL = mapEl.dataset.live;
     const SHOW_PANEL = mapEl.dataset.panel !== 'off';
     const STATION_BASE = mapEl.dataset.stationBase || '';
@@ -25,19 +29,62 @@
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const fmtKm = m => (m / 1000).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'km';
 
+    // ---------- 年代表示（旅ページ）: 旅の年より前に廃止されたものは出さず、その年以降に廃止されたものは現役として描く ----------
+    let YEAR = null;
+    const goneThen = y => YEAR !== null && y !== null && y !== undefined && y < YEAR;
+    const aliveThen = y => YEAR !== null && y !== null && y !== undefined && y >= YEAR;
+
     // ---------- 背景: 路線（basemap.js と同じ配色。経路があるので薄く表示） ----------
-    function drawBaseLines(lines) {
-        const renderer = L.canvas({ tolerance: 6 });
-        for (const l of lines) {
-            const isJR = (l.c || '').includes('旅客鉄道');
-            const style = l.s
-                ? { color: '#ff66cc', weight: 2.5, dashArray: '6 6', opacity: 0.5 }
-                : { color: isJR ? '#00ffcc' : '#ff7700', weight: 2.5, opacity: 0.3 };
-            const pl = L.polyline(l.p, { ...style, renderer });
-            const note = l.s || l.x; // x: 旅の年には現役だった線の廃止年
-            pl.bindPopup(`<b>${esc(l.c)}</b><br>${esc(l.n)}${note ? '<br>(' + esc(note) + ')' : ''}`);
-            pl.bindTooltip(`${esc(l.n)}（${esc(l.c)}）${note ? ' ' + esc(note) : ''}`, { sticky: true, className: 'line-hover', direction: 'top' });
-            pl.addTo(map);
+    const baseRenderer = L.canvas({ tolerance: 6 });
+    function makeLine(l) {
+        const isJR = (l.c || '').includes('旅客鉄道');
+        const dashed = l.s && !aliveThen(l.y);
+        const style = dashed
+            ? { color: '#ff66cc', weight: 2.5, dashArray: '6 6', opacity: 0.5 }
+            : { color: isJR ? '#00ffcc' : '#ff7700', weight: 2.5, opacity: 0.3 };
+        const pl = L.polyline(l.p, { ...style, renderer: baseRenderer });
+        pl.bindPopup(`<b>${esc(l.c)}</b><br>${esc(l.n)}${l.s ? '<br>(' + esc(l.s) + ')' : ''}`);
+        pl.bindTooltip(`${esc(l.n)}（${esc(l.c)}）${l.s ? ' ' + esc(l.s) : ''}`, { sticky: true, className: 'line-hover', direction: 'top' });
+        return pl;
+    }
+
+    // ---------- 背景: 区画の読み込み ----------
+    const Z_TILES = 9; // これ以上のズームで区画を読む。未満は概略図
+    const overviewLayer = L.layerGroup();
+    const tileLayer = L.layerGroup();
+    let overview = null, tileSet = new Set();
+    const loadedTiles = new Set(), seenLines = new Set();
+    let stationList = []; // [緯度, 経度, 駅名, 廃止?, stationId, 路線名, 駅ページあり?, 廃止年]
+    async function initBase() {
+        if (!BASE_URL) return;
+        try {
+            const res = await fetch(BASE_URL + 'overview.json');
+            overview = await res.json();
+        } catch (e) { console.error('背景の読み込みに失敗', e); return; }
+        tileSet = new Set(overview.tiles);
+        for (const l of overview.lines) if (!goneThen(l.y)) overviewLayer.addLayer(makeLine(l));
+        updateBase();
+    }
+    function updateBase() {
+        if (!overview) return;
+        if (map.getZoom() < Z_TILES) { map.removeLayer(tileLayer); overviewLayer.addTo(map); return; }
+        map.removeLayer(overviewLayer); tileLayer.addTo(map);
+        const T = overview.tile, b = map.getBounds().pad(0.2);
+        for (let x = Math.floor(b.getWest() / T); x <= Math.floor(b.getEast() / T); x++) {
+            for (let y = Math.floor(b.getSouth() / T); y <= Math.floor(b.getNorth() / T); y++) {
+                const k = x + '_' + y;
+                if (!tileSet.has(k) || loadedTiles.has(k)) continue;
+                loadedTiles.add(k);
+                fetch(BASE_URL + k + '.json').then(r => r.json()).then(t => {
+                    for (const l of t.lines) {
+                        if (seenLines.has(l.i)) continue; // 区画をまたぐ線は1回だけ描く
+                        seenLines.add(l.i);
+                        if (!goneThen(l.y)) tileLayer.addLayer(makeLine(l));
+                    }
+                    for (const s of t.stations) if (!goneThen(s[7])) stationList.push(s);
+                    updateVisibleStations();
+                }).catch(e => { loadedTiles.delete(k); console.error('区画の読み込みに失敗', k, e); });
+            }
         }
     }
 
@@ -46,13 +93,13 @@
     map.getPane('stationPane').style.zIndex = 460;
     const stationRenderer = L.svg({ pane: 'stationPane' });
     const visibleStationLayer = L.layerGroup().addTo(map);
-    let stationList = [];
     function updateVisibleStations() {
         visibleStationLayer.clearLayers();
         if (map.getZoom() < 13) return;
         const bounds = map.getBounds();
-        for (const [lat, lng, name, abolished, id, lines, hasPage] of stationList) {
+        for (const [lat, lng, name, abolishedFlag, id, lines, hasPage, y] of stationList) {
             if (!bounds.contains([lat, lng])) continue;
+            const abolished = abolishedFlag && !aliveThen(y);
             const marker = L.circleMarker([lat, lng], {
                 pane: 'stationPane', renderer: stationRenderer, radius: 5,
                 fillColor: abolished ? '#ff66cc' : '#ffffff', color: abolished ? '#ff66cc' : '#00ffff',
@@ -60,11 +107,12 @@
             });
             marker.bindTooltip(esc(name), { permanent: true, direction: 'right', offset: [6, 0], className: 'station-label' });
             const link = hasPage && STATION_BASE ? `<br><a href="${esc(STATION_BASE + encodeURIComponent(id))}/">駅のページへ</a>` : '';
-            marker.bindPopup(`<b>${esc(name)}駅</b><br>${esc(lines)}${abolished ? '<br>(廃止)' : ''}${link}`);
+            const note = abolishedFlag ? `<br>(${y ? y + '年' : ''}廃止)` : '';
+            marker.bindPopup(`<b>${esc(name)}駅</b><br>${esc(lines)}${note}${link}`);
             visibleStationLayer.addLayer(marker);
         }
     }
-    map.on('moveend', updateVisibleStations);
+    map.on('moveend', () => { updateBase(); updateVisibleStations(); });
 
     // ---------- 経路（routes.js の描画部分と同じ） ----------
     map.createPane('routePane'); map.getPane('routePane').style.zIndex = 450;
@@ -190,8 +238,7 @@
         } catch (e) {
             console.error(e); renderPanel([], [], '経路データの取得に失敗: ' + e.message); return;
         }
-        drawBaseLines(data.base.lines);
-        stationList = data.base.stations;
+        YEAR = data.year || null;
         const routes = data.routes.map(buildRoute);
         routes.forEach(r => routeGroup.addLayer(r.layer));
         renderPanel(routes, data.warnings || []);
@@ -202,7 +249,7 @@
             const all = L.featureGroup(routes.map(r => r.layer)).getBounds();
             if (all.isValid()) map.fitBounds(all, { padding: [40, 40] });
         }
-        updateVisibleStations();
+        initBase(); // 表示範囲が決まってから背景を読む
     }
 
     load();
