@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getCollection } from 'astro:content';
+import { withBase } from './urls';
 
 export interface TripEntry {
   id: string;
@@ -18,7 +19,6 @@ export interface TripEntry {
 
 const CSV_DIR = path.resolve('public/csv');
 export const isUrl = (s: string) => /^https?:\/\//i.test(s);
-const withBase = (p: string) => `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}${p}`;
 
 /** src/content/trips/*.md と、Markdown が無い public/csv/*.csv（traveler は me） */
 export async function getTripEntries(): Promise<TripEntry[]> {
@@ -50,6 +50,16 @@ export async function readCsv(trip: TripEntry): Promise<string> {
   return res.text();
 }
 
-export const tripPageUrl = (id: string) => withBase(`${encodeURIComponent(id)}/`);
-export const tripGeoUrl = (id: string) => withBase(`geo/trips/${encodeURIComponent(id)}.json`);
+/** ライブ表示（ブラウザで全国データから計算する元の方式） */
 export const liveUrl = (trip: TripEntry) => withBase(`legacy/?csv=${encodeURIComponent(csvUrl(trip))}`);
+
+export interface Traveler {
+  id: string;
+  name: string;
+  kind: 'author' | 'me' | 'user';
+  description?: string;
+  sources?: string[];
+}
+export async function getTravelers(): Promise<Map<string, Traveler>> {
+  return new Map((await getCollection('travelers')).map((e) => [e.id, { id: e.id, ...e.data }]));
+}

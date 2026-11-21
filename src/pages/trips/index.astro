@@ -1,0 +1,36 @@
+---
+// 旅の一覧（新しい旅から）
+import Base from '../../layouts/Base.astro';
+import { getResolvedTrips } from '../../lib/trip-data';
+import { getTravelers } from '../../lib/trips';
+import { travelerUrl, tripUrl } from '../../lib/urls';
+import { fmtKm, fmtPeriod } from '../../lib/format';
+
+const travelers = await getTravelers();
+const trips = (await getResolvedTrips())
+  .slice()
+  .sort((a, b) => (b.period?.start || '').localeCompare(a.period?.start || ''));
+---
+<Base title="旅">
+  <h1>旅</h1>
+  {trips.length ? (
+    <ul class="plain">
+      {trips.map((t) => {
+        const tr = travelers.get(t.entry.traveler);
+        return (
+          <li>
+            <a href={tripUrl(t.entry.id)}><b>{t.entry.title}</b></a>
+            <span class="sub">
+              {t.period && `　${fmtPeriod(t.period)}`}
+              {tr && <>　<a href={travelerUrl(tr.id)}>{tr.name}</a></>}
+              　{fmtKm(t.routes.reduce((s, r) => s + r.total, 0))}
+            </span>
+            {t.entry.description && <div class="sub">{t.entry.description}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p class="muted">旅がありません。src/content/trips/ に Markdown を足すか、public/csv/ に CSV を置いてください。</p>
+  )}
+</Base>

@@ -1,0 +1,31 @@
+---
+// 地図（public/js/trip-map.js）。1ページに1つだけ置ける。
+// geoUrl で JSON を読むか、data でページに埋め込む（駅ページの小さな地図など）。
+import '../styles/map.css';
+import { withBase } from '../lib/urls';
+
+interface Props {
+  geoUrl?: string;
+  data?: unknown;
+  liveUrl?: string;
+  panel?: boolean;
+  height?: string;
+}
+const { geoUrl, data, liveUrl, panel = true, height = '70vh' } = Astro.props;
+// </script> などで埋め込みが壊れないよう、< をエスケープする
+const json = data ? JSON.stringify(data).replace(/</g, '\\u003c') : '';
+---
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<div class="map-wrap" style={`height:${height}`}>
+  <div
+    id="map"
+    data-geo={geoUrl}
+    data-json={data ? 'map-data' : undefined}
+    data-live={liveUrl}
+    data-panel={panel ? undefined : 'off'}
+    data-station-base={withBase('stations/')}
+  ></div>
+</div>
+{data && <script type="application/json" id="map-data" set:html={json} />}
+<script is:inline src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script is:inline src={withBase('js/trip-map.js')}></script>

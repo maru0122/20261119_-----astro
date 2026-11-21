@@ -1,0 +1,97 @@
+---
+// 旅のページ: 旅の情報、地図（旅の年に合わせた背景）、日ごとの区間（駅ページへのリンクつき）
+import { getEntry, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import MapView from '../../components/MapView.astro';
+import { getResolvedTrips, getStations, normDate, tripYear, type ResolvedTrip } from '../../lib/trip-data';
+import { getTravelers, liveUrl } from '../../lib/trips';
+import { stationUrl, travelerUrl, tripGeoUrl } from '../../lib/urls';
+import { fmtDate, fmtKm, fmtPeriod } from '../../lib/format';
+
+export async function getStaticPaths() {
+  return (await getResolvedTrips()).map((trip) => ({ params: { id: trip.entry.id }, props: { trip } }));
+}
+
+const { trip } = Astro.props as { trip: ResolvedTrip };
+const { entry } = trip;
+const traveler = (await getTravelers()).get(entry.traveler);
+const stations = getStations();
+const year = tripYear(trip);
+const md = await getEntry('trips', entry.id);
+const Body = md ? (await render(md)).Content : null;
+
+// 日ごとの区間（CSV の行の順）。日付が無い行は経路名でまとめる
+const legs = trip.routes
+  .flatMap((r) => r.legs.map((leg) => ({ leg, route: r.name })))
+  .sort((a, b) => a.leg.rowNo - b.leg.rowNo);
+const days: Array<{ label: string; items: typeof legs }> = [];
+for (const it of legs) {
+  const d = normDate(it.leg.date);
+  const label = d ? fmtDate(d) : it.route;
+  if (!days.length || days[days.length - 1].label !== label) days.push({ label, items: [] });
+  days[days.length - 1].items.push(it);
+}
+const name = (id: string) => stations.get(id)?.name ?? id;
+const isEnds = (l: (typeof legs)[number]['leg']) => l.parts.length === 1 && !!(l.from || l.to);
+---
+<Base title={entry.title}>
+  <h1>{entry.title}</h1>
+  <p class="sub">
+    {traveler && <a href={travelerUrl(traveler.id)}>{traveler.name}</a>}
+    {trip.period && <span>　{fmtPeriod(trip.period)}</span>}
+    {entry.ticket && <span>　{entry.ticket}</span>}
+    <span>　{fmtKm(trip.routes.reduce((s, r) => s + r.total, 0))}</span>
+  </p>
+  {entry.source && <p class="sub">出典：{entry.source.book}{entry.source.pages && `（${entry.source.pages}）`}</p>}
+  {entry.description && <p>{entry.description}</p>}
+  {Body && <div class="diary"><Body /></div>}
+
+  <MapView geoUrl={tripGeoUrl(entry.id)} liveUrl={liveUrl(entry)} />
+  {year && <p class="muted note">背景の路線は {year}年 に合わせています（それより前に廃止された線は出していません）。ただし開業年のデータが無いため、その後に開業した線も出ています。</p>}
+
+  {trip.warnings.length > 0 && (
+    <ul class="warn">{trip.warnings.map((w) => <li>⚠ {w}</li>)}</ul>
+  )}
+
+  <h2>区間</h2>
+  {days.map((day) => (
+    <section class="day">
+      <h3>{day.label}</h3>
+      <ul class="plain">
+        {day.items.map(({ leg }) => {
+          const first = isEnds(leg) ? leg.stations[0] : null;
+          const last = isEnds(leg) ? leg.stations[leg.stations.length - 1] : null;
+          const mid = isEnds(leg) ? leg.stations.slice(1, -1) : leg.stations;
+          return (
+            <li>
+              <span class="line">{leg.line || '（路線自動）'}</span>
+              {first ? <a href={stationUrl(first)}>{name(first)}</a> : <span>{leg.from || '全線'}</span>}
+              {(leg.from || leg.to) && ' → '}
+              {last ? <a href={stationUrl(last)}>{name(last)}</a> : <span>{leg.to}</span>}
+              <span class="km">{fmtKm(leg.length)}</span>
+              {leg.comment && <div class="comment">{leg.comment}</div>}
+              {mid.length > 0 && (
+                <details>
+                  <summary>途中の駅（{mid.length}）</summary>
+                  <p class="stations">{mid.map((id, i) => <>{i > 0 && '・'}<a href={stationUrl(id)}>{name(id)}</a></>)}</p>
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ))}
+</Base>
+
+<style>
+  .note { font-size: 12px; margin-top: 6px; }
+  .warn { color: #ffb74d; font-size: 13px; }
+  .day h3 { font-size: 16px; margin: 20px 0 4px; color: #ccc; }
+  .line { display: inline-block; min-width: 7em; color: #aaa; margin-right: 8px; }
+  .km { color: #aaa; margin-left: 10px; font-size: 13px; }
+  .comment { color: #e6c35c; font-size: 13px; margin-left: 7em; }
+  details { margin-left: 7em; font-size: 13px; color: #aaa; }
+  .stations { margin: 4px 0; }
+  .diary { margin: 12px 0 20px; }
+</style>

@@ -1,0 +1,84 @@
+---
+// 駅ページ（誰かが通った駅だけ生成する）: 駅名標風の見出し、小さな地図、この駅を通った旅人、駅ノート（Step 6 まで表示だけ）
+import Base from '../../layouts/Base.astro';
+import MapView from '../../components/MapView.astro';
+import { getResolvedTrips, getStationPasses, getStations, stationMap, ROLE_LABEL, type StationPass } from '../../lib/trip-data';
+import { getTravelers } from '../../lib/trips';
+import { stationUrl, travelerUrl, tripUrl } from '../../lib/urls';
+import { fmtDate } from '../../lib/format';
+
+export async function getStaticPaths() {
+  const passes = await getStationPasses();
+  return Object.keys(passes).map((id) => ({ params: { id }, props: { passes: passes[id] } }));
+}
+
+const { id } = Astro.params as { id: string };
+const { passes } = Astro.props as { passes: StationPass[] };
+const stations = getStations();
+const st = stations.get(id)!;
+const pages = new Set(Object.keys(await getStationPasses()));
+const travelers = await getTravelers();
+const tripTitle = new Map((await getResolvedTrips()).map((t) => [t.entry.id, t.entry.title]));
+const mapData = await stationMap(id, pages);
+const linkOrName = (sid: string) => ({ sid, name: stations.get(sid)?.name ?? sid, page: pages.has(sid) });
+---
+<Base title={`${st.name}駅`}>
+  <div class="ekimei">
+    <h1>{st.name}</h1>
+    {st.kana && <div class="kana">{st.kana}</div>}
+    <table class="lines">
+      {st.lines.map((l) => (
+        <tr class={l.abolished ? 'abolished' : ''}>
+          <td class="prev">
+            {l.prev.map(linkOrName).map((x, i) => <>{i > 0 && '・'}{x.page ? <a href={stationUrl(x.sid)}>← {x.name}</a> : <span class="muted">← {x.name}</span>}</>)}
+          </td>
+          <td class="ln">{l.line}<span class="co">{l.company}</span>{l.abolished && <span class="co">（{l.abolishedYear ? `${l.abolishedYear}年` : ''}廃止）</span>}</td>
+          <td class="next">
+            {l.next.map(linkOrName).map((x, i) => <>{i > 0 && '・'}{x.page ? <a href={stationUrl(x.sid)}>{x.name} →</a> : <span class="muted">{x.name} →</span>}</>)}
+          </td>
+        </tr>
+      ))}
+    </table>
+  </div>
+
+  {st.abolished && <p class="closed">この駅は{st.abolishedYear ? `${st.abolishedYear}年に` : ''}廃止されました。</p>}
+
+  <MapView data={mapData} panel={false} height="45vh" />
+
+  <h2>この駅を通った旅人</h2>
+  <ul class="plain">
+    {passes.map((p) => {
+      const tr = travelers.get(p.traveler);
+      return (
+        <li>
+          <span class="date">{fmtDate(p.date) || '日付不明'}</span>
+          {tr ? <a href={travelerUrl(tr.id)}>{tr.name}</a> : p.traveler}
+          <span class="role">{ROLE_LABEL[p.role]}</span>
+          <a href={tripUrl(p.trip)}>{tripTitle.get(p.trip) ?? p.trip}</a>
+          {p.line && <span class="muted">　{p.line}</span>}
+        </li>
+      );
+    })}
+  </ul>
+
+  <h2>駅ノート</h2>
+  {st.abolished
+    ? <p class="muted">この駅のノートは閉じられています。</p>
+    : <p class="muted">まだ書き込みはありません。書き込みは翌朝、ノートに綴じられます。</p>}
+</Base>
+
+<style>
+  .ekimei { text-align: center; margin-bottom: 16px; }
+  .ekimei h1 { font-size: 34px; letter-spacing: .2em; }
+  .kana { color: #aaa; }
+  table.lines { margin: 12px auto 0; border-collapse: collapse; font-size: 14px; }
+  table.lines td { padding: 4px 10px; border-top: 1px solid #333; vertical-align: top; }
+  td.prev { text-align: right; min-width: 9em; }
+  td.next { text-align: left; min-width: 9em; }
+  td.ln { text-align: center; color: #ccc; white-space: nowrap; }
+  .co { display: block; font-size: 11px; color: #888; }
+  tr.abolished td { opacity: .6; }
+  .closed { text-align: center; color: #ffb74d; }
+  .date { display: inline-block; min-width: 8.5em; color: #aaa; }
+  .role { display: inline-block; margin: 0 10px; padding: 0 6px; border: 1px solid #666; border-radius: 10px; font-size: 12px; color: #ddd; }
+</style>

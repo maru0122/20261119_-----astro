@@ -291,20 +291,79 @@ export async function getStationPasses(): Promise<Record<string, StationPass[]>>
   return map;
 }
 
-// ---------- 旅ページの背景（旅の範囲の路線と駅だけを切り出す） ----------
-interface LinesGeo { features: Array<{ properties: { line: string; company: string; status: string }; geometry: { coordinates: Array<[number, number]> } }> }
-interface StationRow { id: string; name: string; lat: number; lng: number; abolished: boolean; lines: Array<{ line: string; company: string }> }
-let baseCache: { lines: LinesGeo; stations: StationRow[] } | null = null;
+// ---------- 駅（Step 1 の出力） ----------
+export interface StationLine {
+  line: string; company: string; abolished: boolean; abolishedYear: number | null; prev: string[]; next: string[];
+}
+export interface StationRecord {
+  id: string; name: string; kana: string | null; lat: number; lng: number;
+  abolished: boolean; abolishedYear: number | null; lines: StationLine[];
+}
+interface LinesGeo {
+  features: Array<{
+    properties: { line: string; company: string; status: string; abolishedYear: number | null };
+    geometry: { coordinates: Array<[number, number]> };
+  }>;
+}
+let baseCache: { lines: LinesGeo; stations: StationRecord[]; byId: Map<string, StationRecord> } | null = null;
+function loadBase() {
+  if (!baseCache) {
+    const stations: StationRecord[] = JSON.parse(fs.readFileSync(path.resolve('src/data/stations.json'), 'utf8'));
+    baseCache = {
+      lines: JSON.parse(fs.readFileSync(path.resolve('src/data/lines.geojson'), 'utf8')),
+      stations,
+      byId: new Map(stations.map((s) => [s.id, s])),
+    };
+  }
+  return baseCache;
+}
+export const getStations = () => loadBase().byId;
 
-export function tripBase(trip: ResolvedTrip) {
-  baseCache ??= {
-    lines: JSON.parse(fs.readFileSync(path.resolve('src/data/lines.geojson'), 'utf8')),
-    stations: JSON.parse(fs.readFileSync(path.resolve('src/data/stations.json'), 'utf8')),
-  };
+/** 旅の年（period.start の先頭4桁）。日付が無ければ null */
+export const tripYear = (t: ResolvedTrip): number | null => {
+  const y = Number((t.period?.start || '').slice(0, 4));
+  return y > 0 ? y : null;
+};
+
+// ---------- 地図の背景（範囲内の路線と駅を切り出す） ----------
+export interface BaseOptions {
+  /** 旅の年。指定すると、その年より前に廃止された線・駅は出さず、その年より後に廃止されたものは現役として描く */
+  year?: number | null;
+  /** 駅ページがある stationId（地図の駅から駅ページへリンクする） */
+  pages?: Set<string>;
+}
+function cutBase(inside: (lng: number, lat: number) => boolean, opt: BaseOptions) {
+  const { lines: geo, stations } = loadBase();
+  const year = opt.year ?? null;
+  const gone = (y: number | null) => year !== null && y !== null && y < year;
+  const lines = geo.features
+    .filter((f) => !gone(f.properties.abolishedYear) && f.geometry.coordinates.some(([lng, lat]) => inside(lng, lat)))
+    .map((f) => {
+      const y = f.properties.abolishedYear;
+      const aliveThen = year !== null && y !== null && y >= year;
+      // s: 廃止線として点線で描くときの表示（空なら実線）、x: 補足（その年には現役だった線の廃止年など）
+      return {
+        n: f.properties.line, c: f.properties.company,
+        s: aliveThen ? '' : f.properties.status, x: aliveThen ? f.properties.status : '',
+        p: f.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+      };
+    });
+  const rows = stations
+    .filter((st) => !gone(st.abolishedYear) && inside(st.lng, st.lat))
+    .map((st) => {
+      const aliveThen = year !== null && st.abolishedYear !== null && st.abolishedYear >= year;
+      return [st.lat, st.lng, st.name, st.abolished && !aliveThen ? 1 : 0, st.id,
+        st.lines.map((l) => l.line).join('・'), opt.pages?.has(st.id) ? 1 : 0];
+    });
+  return { lines, stations: rows };
+}
+
+/** 経路の周り（約10km）の背景 */
+export function routesBase(routes: ResolvedRoute[], opt: BaseOptions = {}) {
   // 経路が通るマス目（約10km四方）と、その周り1マスに入る路線・駅だけを含める
   const C = 0.1;
   const cells = new Set<string>();
-  for (const r of trip.routes) for (const l of r.legs) for (const p of l.parts) {
+  for (const r of routes) for (const l of r.legs) for (const p of l.parts) {
     for (let i = 0; i < p.length; i++) {
       // 頂点の間が長い区間でも途切れないよう、マス目より細かく補間する
       const [aLat, aLng] = p[i], [bLat, bLng] = p[Math.min(i + 1, p.length - 1)];
@@ -316,15 +375,51 @@ export function tripBase(trip: ResolvedTrip) {
     }
   }
   if (!cells.size) return { lines: [], stations: [] };
-  const inside = (lng: number, lat: number) => cells.has(Math.floor(lng / C) + ',' + Math.floor(lat / C));
-  const lines = baseCache.lines.features
-    .filter((f) => f.geometry.coordinates.some(([lng, lat]) => inside(lng, lat)))
-    .map((f) => ({
-      n: f.properties.line, c: f.properties.company, s: f.properties.status,
-      p: f.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
-    }));
-  const stations = baseCache.stations
-    .filter((st) => inside(st.lng, st.lat))
-    .map((st) => [st.lat, st.lng, st.name, st.abolished ? 1 : 0, st.id, st.lines.map((l) => l.line).join('・')]);
-  return { lines, stations };
+  return cutBase((lng, lat) => cells.has(Math.floor(lng / C) + ',' + Math.floor(lat / C)), opt);
+}
+
+/** 駅ページの小さな地図: 駅の周り（約2km）の背景と、この駅を通った旅の線（周辺だけ） */
+export async function stationMap(stationId: string, pages: Set<string>) {
+  const st = getStations().get(stationId)!;
+  const dLat = 0.02, dLng = 0.025;
+  const box = { s: st.lat - dLat, n: st.lat + dLat, w: st.lng - dLng, e: st.lng + dLng };
+  const inBox = (lat: number, lng: number) => lat >= box.s && lat <= box.n && lng >= box.w && lng <= box.e;
+  const clip = (pts: LatLng[]) => { // 範囲内の部分だけ（範囲の外へ1点はみ出して切る）
+    const out: LatLng[][] = [];
+    let run: LatLng[] = [];
+    pts.forEach((p, i) => {
+      const keep = inBox(p[0], p[1]) || (i > 0 && inBox(...pts[i - 1])) || (i + 1 < pts.length && inBox(...pts[i + 1]));
+      if (keep) run.push(p); else if (run.length) { if (run.length > 1) out.push(run); run = []; }
+    });
+    if (run.length > 1) out.push(run);
+    return out;
+  };
+  const routes: ResolvedRoute[] = [];
+  for (const t of await getResolvedTrips()) {
+    const legs = t.routes.flatMap((r) => r.legs)
+      .filter((l) => l.stations.includes(stationId))
+      .map((l) => ({ ...l, parts: l.parts.flatMap(clip), labels: [], commentAt: null }))
+      .filter((l) => l.parts.length);
+    if (legs.length) routes.push({ name: t.entry.title, color: legs[0].color, total: 0, legs });
+  }
+  return {
+    center: [st.lat, st.lng] as LatLng,
+    routes,
+    warnings: [] as string[],
+    base: cutBase((lng, lat) => inBox(lat, lng), { pages }),
+  };
+}
+
+/** 駅ページを作る駅（誰かが通った駅） */
+export async function stationPageIds(): Promise<Set<string>> {
+  return new Set(Object.keys(await getStationPasses()));
+}
+
+/** 旅ごとに1本の経路にまとめる（旅人・トップの重ね地図用。色は旅ごと） */
+export function tripsAsRoutes(trips: ResolvedTrip[]): ResolvedRoute[] {
+  return trips.filter((t) => t.routes.length).map((t, i) => {
+    const color = PALETTE[i % PALETTE.length];
+    const legs = t.routes.flatMap((r) => r.legs).map((l) => ({ ...l, color, labels: [], commentAt: null }));
+    return { name: t.entry.title, color, total: legs.reduce((s, l) => s + l.length, 0), legs };
+  });
 }

@@ -1,0 +1,39 @@
+---
+// 旅人のページ: 説明、旅の一覧、全部の旅を重ねた地図
+import Base from '../../layouts/Base.astro';
+import MapView from '../../components/MapView.astro';
+import { getResolvedTrips } from '../../lib/trip-data';
+import { getTravelers, type Traveler } from '../../lib/trips';
+import { travelerGeoUrl, tripUrl } from '../../lib/urls';
+import { fmtKm, fmtPeriod } from '../../lib/format';
+
+export async function getStaticPaths() {
+  return [...(await getTravelers()).values()].map((t) => ({ params: { id: t.id }, props: { traveler: t } }));
+}
+
+const { traveler } = Astro.props as { traveler: Traveler };
+const trips = (await getResolvedTrips())
+  .filter((t) => t.entry.traveler === traveler.id)
+  .sort((a, b) => (a.period?.start || '').localeCompare(b.period?.start || ''));
+const KIND = { author: '作家', me: '管理人', user: '旅人' } as const;
+---
+<Base title={traveler.name}>
+  <h1>{traveler.name}</h1>
+  <p class="sub">{KIND[traveler.kind]}</p>
+  {traveler.description && <p>{traveler.description}</p>}
+  {traveler.sources && <ul>{traveler.sources.map((s) => <li class="sub">{s}</li>)}</ul>}
+
+  {trips.length > 0 && <MapView geoUrl={travelerGeoUrl(traveler.id)} height="60vh" />}
+
+  <h2>旅</h2>
+  {trips.length ? (
+    <ul class="plain">
+      {trips.map((t) => (
+        <li>
+          <a href={tripUrl(t.entry.id)}><b>{t.entry.title}</b></a>
+          <span class="sub">{t.period && `　${fmtPeriod(t.period)}`}　{fmtKm(t.routes.reduce((s, r) => s + r.total, 0))}</span>
+        </li>
+      ))}
+    </ul>
+  ) : <p class="muted">まだ旅がありません。</p>}
+</Base>

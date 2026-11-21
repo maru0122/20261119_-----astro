@@ -1,0 +1,45 @@
+---
+// 通常のページの枠（デザインは Step 4 で入れる。今は元の地図に合わせた暗い配色の骨組み）
+import { topUrl, tripsUrl } from '../lib/urls';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title === '鉄道旅マップ' ? title : `${title} | 鉄道旅マップ`}</title>
+</head>
+<body>
+  <header class="site">
+    <a class="site-name" href={topUrl()}>鉄道旅マップ</a>
+    <nav><a href={tripsUrl()}>旅</a></nav>
+  </header>
+  <main>
+    <slot />
+  </main>
+  <footer class="site">
+    出典：国土数値情報（鉄道データ）、背景地図 &copy; Esri
+  </footer>
+</body>
+</html>
+
+<style is:global>
+  body { margin: 0; background: #111; color: #e8e8e8; font-family: sans-serif; line-height: 1.7; }
+  a { color: #00ffcc; }
+  header.site { display: flex; align-items: baseline; gap: 20px; padding: 12px 16px; border-bottom: 1px solid #333; }
+  header.site .site-name { color: #fff; font-weight: bold; font-size: 18px; text-decoration: none; }
+  header.site nav a { margin-right: 12px; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
+  footer.site { padding: 16px; border-top: 1px solid #333; font-size: 12px; color: #888; text-align: center; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 12px; border-bottom: 1px solid #333; padding-bottom: 4px; }
+  .sub { color: #aaa; font-size: 14px; }
+  .muted { color: #888; }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain > li { padding: 6px 0; border-bottom: 1px solid #222; }
+</style>

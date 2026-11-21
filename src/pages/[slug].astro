@@ -1,12 +1,11 @@
 ---
-// 旅のページ。経路はビルド時に計算済みの /geo/trips/<id>.json を読んで描くだけ（全国データは読み込まない）
-import TripLayout from '../layouts/TripLayout.astro';
-import { getTripEntries, tripGeoUrl, liveUrl, type TripEntry } from '../lib/trips';
+// 旧 URL（/<id>/）から /trips/<id>/ へのリダイレクト。静的出力では meta refresh のページになる
+import { getTripEntries } from '../lib/trips';
+import { tripUrl } from '../lib/urls';
 
 export async function getStaticPaths() {
-  return (await getTripEntries()).map((trip) => ({ params: { slug: trip.id }, props: { trip } }));
+  return (await getTripEntries()).map((trip) => ({ params: { slug: trip.id } }));
 }
 
-const { trip } = Astro.props as { trip: TripEntry };
+return Astro.redirect(tripUrl(Astro.params.slug!), 301);
 ---
-<TripLayout title={trip.title} geoUrl={tripGeoUrl(trip.id)} liveUrl={liveUrl(trip)} />

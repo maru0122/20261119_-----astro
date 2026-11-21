@@ -1,11 +1,21 @@
-// 旅ページの地図。ビルド時に計算した /geo/trips/<id>.json を読んで描く。
-// 描画と UI は public/js/routes.js と同じ（経路計算だけをビルド時に移した）。背景の路線・駅は旅の周辺だけを JSON に含めている。
+// 地図（旅・旅人・全体・駅ページ共通）。ビルド時に計算した JSON を読んで描く。
+// 描画と UI は public/js/routes.js と同じ（経路計算だけをビルド時に移した）。背景の路線・駅は周辺だけを JSON に含めている。
+//
+// <div id="map"> の data 属性:
+//   data-geo="URL"          JSON の URL（または data-json="要素id" でページに埋め込んだ JSON）
+//   data-live="URL"         パネルに「最新のシートで表示（ライブ）」を出す
+//   data-panel="off"        経路パネルを出さない
+//   data-station-base="/stations/"  地図の駅から駅ページへリンクする
+// JSON: { routes, warnings, base: { lines, stations }, center?: [lat,lng] }
 (function () {
     'use strict';
 
     const mapEl = document.getElementById('map');
     const GEO_URL = mapEl.dataset.geo;
+    const JSON_EL = mapEl.dataset.json;
     const LIVE_URL = mapEl.dataset.live;
+    const SHOW_PANEL = mapEl.dataset.panel !== 'off';
+    const STATION_BASE = mapEl.dataset.stationBase || '';
 
     const map = L.map('map', { preferCanvas: true }).setView([35.6812, 139.7671], 13);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
@@ -24,8 +34,9 @@
                 ? { color: '#ff66cc', weight: 2.5, dashArray: '6 6', opacity: 0.5 }
                 : { color: isJR ? '#00ffcc' : '#ff7700', weight: 2.5, opacity: 0.3 };
             const pl = L.polyline(l.p, { ...style, renderer });
-            pl.bindPopup(`<b>${esc(l.c)}</b><br>${esc(l.n)}${l.s ? '<br>(' + esc(l.s) + ')' : ''}`);
-            pl.bindTooltip(`${esc(l.n)}（${esc(l.c)}）${l.s ? ' ' + esc(l.s) : ''}`, { sticky: true, className: 'line-hover', direction: 'top' });
+            const note = l.s || l.x; // x: 旅の年には現役だった線の廃止年
+            pl.bindPopup(`<b>${esc(l.c)}</b><br>${esc(l.n)}${note ? '<br>(' + esc(note) + ')' : ''}`);
+            pl.bindTooltip(`${esc(l.n)}（${esc(l.c)}）${note ? ' ' + esc(note) : ''}`, { sticky: true, className: 'line-hover', direction: 'top' });
             pl.addTo(map);
         }
     }
@@ -40,7 +51,7 @@
         visibleStationLayer.clearLayers();
         if (map.getZoom() < 13) return;
         const bounds = map.getBounds();
-        for (const [lat, lng, name, abolished, , lines] of stationList) {
+        for (const [lat, lng, name, abolished, id, lines, hasPage] of stationList) {
             if (!bounds.contains([lat, lng])) continue;
             const marker = L.circleMarker([lat, lng], {
                 pane: 'stationPane', renderer: stationRenderer, radius: 5,
@@ -48,7 +59,8 @@
                 weight: 2, opacity: 1, fillOpacity: 0.9
             });
             marker.bindTooltip(esc(name), { permanent: true, direction: 'right', offset: [6, 0], className: 'station-label' });
-            marker.bindPopup(`<b>${esc(name)}駅</b><br>${esc(lines)}${abolished ? '<br>(廃止)' : ''}`);
+            const link = hasPage && STATION_BASE ? `<br><a href="${esc(STATION_BASE + encodeURIComponent(id))}/">駅のページへ</a>` : '';
+            marker.bindPopup(`<b>${esc(name)}駅</b><br>${esc(lines)}${abolished ? '<br>(廃止)' : ''}${link}`);
             visibleStationLayer.addLayer(marker);
         }
     }
@@ -61,7 +73,7 @@
 
     const panel = document.createElement('div');
     panel.id = 'route-panel';
-    document.body.appendChild(panel);
+    if (SHOW_PANEL) (mapEl.parentElement || document.body).appendChild(panel);
     L.DomEvent.disableClickPropagation(panel); L.DomEvent.disableScrollPropagation(panel);
 
     // 異なる色の経路が重なる区間を、各色の線を横に並べて上描きする
@@ -169,9 +181,12 @@
     async function load() {
         let data;
         try {
-            const res = await fetch(GEO_URL);
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            data = await res.json();
+            if (JSON_EL) data = JSON.parse(document.getElementById(JSON_EL).textContent);
+            else {
+                const res = await fetch(GEO_URL);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                data = await res.json();
+            }
         } catch (e) {
             console.error(e); renderPanel([], [], '経路データの取得に失敗: ' + e.message); return;
         }
@@ -179,9 +194,14 @@
         stationList = data.base.stations;
         const routes = data.routes.map(buildRoute);
         routes.forEach(r => routeGroup.addLayer(r.layer));
-        renderPanel(routes, data.warnings);
-        const all = L.featureGroup(routes.map(r => r.layer)).getBounds();
-        if (all.isValid()) map.fitBounds(all, { padding: [40, 40] });
+        renderPanel(routes, data.warnings || []);
+        if (data.center) { // 駅ページ: 駅を中心に表示し、駅に印をつける
+            map.setView(data.center, 15);
+            L.circleMarker(data.center, { pane: 'stationPane', renderer: stationRenderer, radius: 9, fillColor: '#fff', fillOpacity: 1, color: '#00ffcc', weight: 4, interactive: false }).addTo(map);
+        } else {
+            const all = L.featureGroup(routes.map(r => r.layer)).getBounds();
+            if (all.isValid()) map.fitBounds(all, { padding: [40, 40] });
+        }
         updateVisibleStations();
     }
 
