@@ -1,0 +1,11 @@
+{
+  "_comment": [
+    "駅の名寄せの例外（scripts/build-data.ts が読む）。",
+    "基本ルール: 正規化した駅名が同じで、互いに500m以内の駅を1つの駅グループにまとめる。",
+    "aliases : 名前が違うが同じ駅として扱う。{ \"元の駅名\": \"名寄せ先の駅名\" }。500m以内という条件は残る。",
+    "separate: まとめずに単独の駅にする。{ name, line?, company? }（line / company を省くとその名前の全部）。",
+    "確認には data/reports/station-review.csv を使う。"
+  ],
+  "aliases": {},
+  "separate": []
+}

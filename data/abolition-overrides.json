@@ -1,0 +1,28 @@
+{
+  "_comment": [
+    "国土数値情報 N02-20（2020年時点）以降の廃止を補正する（scripts/build-data.ts が読む）。",
+    "from〜to の区間（路線グラフ上の最短経路）を date の年で廃止にする。区間内の駅も廃止になる。keep の駅は残す。",
+    "値は公式発表や報道で裏を取ってから入れ、source に出典を書く。",
+    "データに線路自体が無い区間（例: 江差線 木古内〜江差）は、ここではなく public/data/extra-data.js に線を追加する。"
+  ],
+  "overrides": [
+    {
+      "line": "日高線", "company": "北海道旅客鉄道",
+      "from": "鵡川", "to": "様似", "keep": ["鵡川"],
+      "date": "2021-04-01",
+      "source": "https://trafficnews.jp/post/103359"
+    },
+    {
+      "line": "留萌線", "company": "北海道旅客鉄道",
+      "from": "石狩沼田", "to": "留萌", "keep": ["石狩沼田"],
+      "date": "2023-04-01",
+      "source": "https://trafficnews.jp/post/534346"
+    },
+    {
+      "line": "留萌線", "company": "北海道旅客鉄道",
+      "from": "深川", "to": "石狩沼田", "keep": ["深川"],
+      "date": "2026-04-01",
+      "source": "https://trafficnews.jp/post/654761"
+    }
+  ]
+}

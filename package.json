@@ -4,8 +4,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "npm run build:data && astro dev",
+    "build": "npm run build:data && astro build",
+    "build:data": "node scripts/build-data.ts",
     "preview": "astro preview",
     "astro": "astro"
   },
