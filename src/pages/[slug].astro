@@ -1,0 +1,11 @@
+---
+import MapLayout from '../layouts/MapLayout.astro';
+import { getTrips, csvUrl, type Trip } from '../lib/trips';
+
+export function getStaticPaths() {
+  return getTrips().map((trip) => ({ params: { slug: trip.slug }, props: { trip } }));
+}
+
+const { trip } = Astro.props as { trip: Trip };
+---
+<MapLayout title={trip.title} csvUrl={csvUrl(trip)} />

@@ -1,0 +1,47 @@
+---
+import { getTrips } from '../lib/trips';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const trips = getTrips();
+---
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鉄道マップ 旅行一覧</title>
+  <style>
+    body { margin: 0; background: #111; color: #eee; font-family: sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 16px; }
+    h1 { color: #00ffcc; font-size: 24px; margin: 0 0 24px; }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    a {
+      display: block; padding: 14px 16px; border: 1px solid #444; border-radius: 8px;
+      background: #1c1c1c; color: #fff; text-decoration: none;
+    }
+    a:hover { border-color: #00ffcc; background: #222; }
+    .title { font-size: 18px; font-weight: bold; }
+    .desc { margin-top: 4px; font-size: 13px; color: #aaa; }
+    .empty { color: #aaa; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>鉄道マップ 旅行一覧</h1>
+    {trips.length ? (
+      <ul>
+        {trips.map((t) => (
+          <li>
+            <a href={`${base}${encodeURIComponent(t.slug)}/`}>
+              <div class="title">{t.title}</div>
+              {t.description && <div class="desc">{t.description}</div>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="empty">旅行がありません。src/data/trips.json に登録するか、public/csv/ にCSVを置いてください。</p>
+    )}
+  </main>
+</body>
+</html>
