@@ -1,37 +1,55 @@
+// 旅の一覧（経路計算はしない、軽い処理）
 import fs from 'node:fs';
 import path from 'node:path';
-import config from '../data/trips.json';
+import { getCollection } from 'astro:content';
 
-export interface Trip {
-  slug: string;
+export interface TripEntry {
+  id: string;
   title: string;
-  /** 公開CSVのURL（http/https）または public/csv/ 内のファイル名 */
+  traveler: string;
+  /** 公開 CSV の URL（http/https）または public/csv/ 内のファイル名 */
   csv: string;
   description?: string;
+  period?: { start: string; end?: string };
+  ticket?: string;
+  source?: { book: string; pages?: string };
+  stays?: string[];
 }
 
 const CSV_DIR = path.resolve('public/csv');
-const isUrl = (s: string) => /^https?:\/\//i.test(s);
+export const isUrl = (s: string) => /^https?:\/\//i.test(s);
+const withBase = (p: string) => `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}${p}`;
 
-/** trips.json の登録分 + public/csv/ にある未登録CSV（ファイル名がslug・タイトルになる） */
-export function getTrips(): Trip[] {
-  const trips: Trip[] = (config as Trip[]).map((t) => ({
-    ...t,
-    slug: t.slug || t.csv.replace(/\.csv$/i, ''),
-    title: t.title || t.slug,
+/** src/content/trips/*.md と、Markdown が無い public/csv/*.csv（traveler は me） */
+export async function getTripEntries(): Promise<TripEntry[]> {
+  const entries: TripEntry[] = (await getCollection('trips')).map((e) => ({
+    ...e.data,
+    id: e.id,
+    traveler: e.data.traveler.id,
   }));
-  const used = new Set(trips.filter((t) => !isUrl(t.csv)).map((t) => t.csv));
+  const used = new Set(entries.filter((t) => !isUrl(t.csv)).map((t) => t.csv));
   const files = fs.existsSync(CSV_DIR) ? fs.readdirSync(CSV_DIR).filter((f) => /\.csv$/i.test(f)).sort() : [];
   for (const f of files) {
     if (used.has(f)) continue;
     const name = f.replace(/\.csv$/i, '');
-    trips.push({ slug: name, title: name, csv: f });
+    entries.push({ id: name, title: name, traveler: 'me', csv: f });
   }
-  return trips;
+  return entries;
 }
 
-/** ブラウザから fetch するCSVのURL */
-export function csvUrl(trip: Trip): string {
-  if (isUrl(trip.csv)) return trip.csv;
-  return `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}csv/${encodeURIComponent(trip.csv)}`;
+/** ブラウザから取得する CSV の URL（ライブ表示用） */
+export function csvUrl(trip: TripEntry): string {
+  return isUrl(trip.csv) ? trip.csv : withBase(`csv/${encodeURIComponent(trip.csv)}`);
 }
+
+/** ビルド時に CSV の中身を読む（公開 CSV はここで取得する） */
+export async function readCsv(trip: TripEntry): Promise<string> {
+  if (!isUrl(trip.csv)) return fs.readFileSync(path.join(CSV_DIR, trip.csv), 'utf8');
+  const res = await fetch(trip.csv, { signal: AbortSignal.timeout(30000) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.text();
+}
+
+export const tripPageUrl = (id: string) => withBase(`${encodeURIComponent(id)}/`);
+export const tripGeoUrl = (id: string) => withBase(`geo/trips/${encodeURIComponent(id)}.json`);
+export const liveUrl = (trip: TripEntry) => withBase(`legacy/?csv=${encodeURIComponent(csvUrl(trip))}`);

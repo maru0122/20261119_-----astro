@@ -623,6 +623,10 @@ function main() {
   stations.forEach((s) => s.lines.sort((a, b) => Number(a.abolished) - Number(b.abolished) || a.line.localeCompare(b.line)));
 
   fs.writeFileSync(p('src/data/stations.json'), JSON.stringify(stations));
+  // 元の駅（路線ごと）→ stationId の対応。経路計算（src/lib/route-resolver.ts）の駅一覧として使う。
+  // 並び順と座標はブラウザ版（basemap.js の stationList）と同じ。[駅名, 路線名, 会社名, 経度, 緯度, stationId]
+  fs.writeFileSync(p('src/data/station-members.json'),
+    JSON.stringify(members.map((m) => [m.name, m.line, m.company, m.pt[0], m.pt[1], stations[m.groupIdx].id])));
   const geo = {
     type: 'FeatureCollection',
     features: lines.map((f) => ({

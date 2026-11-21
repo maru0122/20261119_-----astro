@@ -5,3 +5,4 @@ dist/
 # 生成物（npm run build:data で作られる）
 src/data/stations.json
 src/data/lines.geojson
+src/data/station-members.json

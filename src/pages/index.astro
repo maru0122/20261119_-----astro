@@ -1,8 +1,7 @@
 ---
-import { getTrips } from '../lib/trips';
+import { getTripEntries, tripPageUrl } from '../lib/trips';
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const trips = getTrips();
+const trips = await getTripEntries();
 ---
 <!DOCTYPE html>
 <html lang="ja">
@@ -32,7 +31,7 @@ const trips = getTrips();
       <ul>
         {trips.map((t) => (
           <li>
-            <a href={`${base}${encodeURIComponent(t.slug)}/`}>
+            <a href={tripPageUrl(t.id)}>
               <div class="title">{t.title}</div>
               {t.description && <div class="desc">{t.description}</div>}
             </a>
@@ -40,7 +39,7 @@ const trips = getTrips();
         ))}
       </ul>
     ) : (
-      <p class="empty">旅行がありません。src/data/trips.json に登録するか、public/csv/ にCSVを置いてください。</p>
+      <p class="empty">旅行がありません。src/content/trips/ に Markdown を足すか、public/csv/ にCSVを置いてください。</p>
     )}
   </main>
 </body>

@@ -1,11 +1,12 @@
 ---
-import MapLayout from '../layouts/MapLayout.astro';
-import { getTrips, csvUrl, type Trip } from '../lib/trips';
+// 旅のページ。経路はビルド時に計算済みの /geo/trips/<id>.json を読んで描くだけ（全国データは読み込まない）
+import TripLayout from '../layouts/TripLayout.astro';
+import { getTripEntries, tripGeoUrl, liveUrl, type TripEntry } from '../lib/trips';
 
-export function getStaticPaths() {
-  return getTrips().map((trip) => ({ params: { slug: trip.slug }, props: { trip } }));
+export async function getStaticPaths() {
+  return (await getTripEntries()).map((trip) => ({ params: { slug: trip.id }, props: { trip } }));
 }
 
-const { trip } = Astro.props as { trip: Trip };
+const { trip } = Astro.props as { trip: TripEntry };
 ---
-<MapLayout title={trip.title} csvUrl={csvUrl(trip)} />
+<TripLayout title={trip.title} geoUrl={tripGeoUrl(trip.id)} liveUrl={liveUrl(trip)} />
