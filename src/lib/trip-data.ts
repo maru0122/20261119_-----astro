@@ -20,6 +20,9 @@ export interface ResolvedLeg {
   from: string;
   to: string;
   date: string; // CSV のまま
+  /** 発車時刻・到着時刻（'HH:MM' にそろえたもの。無ければ空） */
+  dep: string;
+  arr: string;
   user1: string;
   user2: string;
   comment: string;
@@ -59,6 +62,16 @@ const PALETTE = ['#C0392B', '#2E6DA4', '#D4A017', '#6C4A9E', '#3F8A4F', '#C25B8A
 const ALONG_M = 150; // 経路からこの距離以内の駅を「通った駅」とする
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 const roundPts = (pts: LatLng[]) => pts.map(([a, b]) => [r5(a), r5(b)] as LatLng);
+
+/** 時刻を 'HH:MM' にそろえる。'9:05' '0905' '9時5分' '9.05' を受け付ける。読めないものはそのまま */
+export function normTime(s: string): string {
+  const t = String(s || '').trim().replace(/[０-９：]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  if (!t) return '';
+  const m = t.match(/^(\d{1,2})[:：.時](\d{1,2})分?$/) || t.match(/^(\d{1,2})(\d{2})$/);
+  if (!m) return t;
+  const h = Number(m[1]), mi = Number(m[2]);
+  return h < 48 && mi < 60 ? `${h}:${String(mi).padStart(2, '0')}` : t;
+}
 
 /** '2026/11/20' '1997.8.24' '2025年3月' → '2026-11-20' '1997-08-24' '2025-03' */
 export function normDate(s: string): string {
@@ -245,7 +258,7 @@ async function resolveTrip(ctx: Ctx, entry: TripEntry): Promise<ResolvedTrip> {
         commentAt = [r5(mid[0]), r5(mid[1])];
       }
       legs.push({
-        rowNo: rec.rowNo, line: rec.line, company: rec.company, from: rec.from, to: rec.to, date: rec.date,
+        rowNo: rec.rowNo, line: rec.line, company: rec.company, from: rec.from, to: rec.to, date: rec.date, dep: normTime(rec.dep), arr: normTime(rec.arr),
         user1: rec.user1, user2: rec.user2, comment: rec.comment, color: c,
         parts: parts.map(roundPts), length, labels, commentAt,
         stations: stationsAlong(ctx, rec, parts),

@@ -84,8 +84,10 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
                 <span class="line">{leg.line || '（路線の指定なし）'}</span>
                 <span class="ft">
                   {first ? <a href={stationUrl(first)}>{name(first)}</a> : <span>{leg.from || '全線'}</span>}
+                  {leg.dep && <span class="time">{leg.dep}<small>発</small></span>}
                   {(leg.from || leg.to) && <span class="arrow">▶</span>}
                   {last ? <a href={stationUrl(last)}>{name(last)}</a> : <span>{leg.to}</span>}
+                  {leg.arr && <span class="time">{leg.arr}<small>着</small></span>}
                 </span>
                 <span class="km">{fmtKm(leg.length)}</span>
               </div>
@@ -121,6 +123,9 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
   .line { min-width: 7em; color: var(--text-sub); font-size: 17px; }
   .ft { font-size: 20px; font-weight: 600; letter-spacing: 0.05em; }
   .arrow { font-size: 12px; margin: 0 8px; color: var(--text-sub); }
+  /* 発車・到着時刻（CSV の dep / arr 列があるときだけ） */
+  .time { margin-left: 8px; font-family: var(--font-dating); font-size: 17px; font-weight: 700; color: var(--text-sub); letter-spacing: 0; }
+  .time small { font-family: var(--font-mincho); font-size: 12px; font-weight: 400; margin-left: 2px; }
   .km { color: var(--text-sub); font-size: 17px; margin-left: auto; font-family: var(--font-dating); }
   .comment { margin: 6px 0 2px 7em; padding: 4px 12px; font-family: var(--font-hand); font-size: 17px; color: #4A433B; background: var(--note-paper); border-left: 3px solid #c9b98f; }
   details { margin: 4px 0 0 7em; font-size: 14px; color: var(--text-sub); }

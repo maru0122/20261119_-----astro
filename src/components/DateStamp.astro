@@ -17,9 +17,9 @@ const rotate = (h % 15) - 7; // -7〜7度
 const filter = `url(#ink-${h % 4})`;
 const top = `${station}駅`;
 // 弧に収まるよう、文字数に応じて小さくする
-const topSize = Math.min(17, 118 / top.length);
-const topSpacing = top.length <= 5 ? 3 : Math.max(0, 3 - (top.length - 5));
-const botSize = Math.min(12, 120 / Math.max(1, traveler.length));
+const topSize = Math.min(23, 92 / top.length);
+const topSpacing = top.length <= 4 ? 3 : Math.max(0, 3 - (top.length - 4));
+const botSize = Math.min(19, 100 / Math.max(1, traveler.length));
 const label = `${station}駅 ${fmtDate(date) || '日付不明'} ${traveler}の日付印`;
 ---
 <svg
@@ -43,7 +43,7 @@ const label = `${station}駅 ${fmtDate(date) || '日付不明'} ${traveler}の�
         <textPath href="#stamp-arc-top" startOffset="50%" text-anchor="middle">{top}</textPath>
       </text>
       <text x="75" y="82" font-family="Courier Prime, monospace" font-weight="700" font-size="19" text-anchor="middle" xml:space="preserve">{stampDate(date)}</text>
-      <text font-family="Shippori Mincho, serif" font-weight="600" font-size={botSize} letter-spacing="2">
+      <text font-family="Shippori Mincho, serif" font-weight="700" font-size={botSize} letter-spacing="3">
         <textPath href="#stamp-arc-bottom" startOffset="50%" text-anchor="middle">{traveler}</textPath>
       </text>
     </g>

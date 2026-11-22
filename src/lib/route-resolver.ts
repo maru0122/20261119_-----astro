@@ -29,6 +29,9 @@ export interface RouteRecord {
   user1: string;
   user2: string;
   date: string;
+  /** 発車時刻・到着時刻（CSV のまま。無ければ空） */
+  dep: string;
+  arr: string;
   invalid: string;
 }
 
@@ -45,6 +48,9 @@ const HEADER_ALIAS: Record<string, string[]> = {
   user2: ['user2', 'ユーザ名2', 'ユーザー名2', 'ユーザ2'],
   invalid: ['invalid', '無効判定', '無効', 'skip'], // 1 の行は読み込まない
   date: ['date', '年月日', '日付'],
+  // 「出発」「到着」は from/to の別名なので、時刻は「発車時刻」「到着時刻」などで書く
+  dep: ['dep', 'depart', 'departure', '発車時刻', '発時刻', '出発時刻', '発車'],
+  arr: ['arr', 'arrive', 'arrival', '到着時刻', '着時刻'],
 };
 
 export const normStation = (s: string) =>
@@ -80,7 +86,7 @@ export function rowsToRecords(rows: string[][]): RouteRecord[] {
     const g = (k: string) => (idx[k] >= 0 ? (r[idx[k]] || '').trim() : '');
     return {
       rowNo: i + 2, route: g('route'), line: g('line'), company: g('company'), from: g('from'), to: g('to'),
-      color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), invalid: g('invalid'),
+      color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), dep: g('dep'), arr: g('arr'), invalid: g('invalid'),
     };
   }).filter((r) => r.invalid !== '1' && (r.line || (r.from && r.to)));
 }
