@@ -5,7 +5,7 @@ import MapView from '../components/MapView.astro';
 import VisitorCounter from '../components/VisitorCounter.astro';
 import updates from '../data/updates.json';
 import { getResolvedTrips } from '../lib/trip-data';
-import { allGeoUrl, tripUrl, tripsUrl } from '../lib/urls';
+import { allGeoUrl, tripUrl, tripsUrl, withBase } from '../lib/urls';
 import { fmtDate, fmtPeriod } from '../lib/format';
 
 const recent = (await getResolvedTrips())
@@ -31,6 +31,11 @@ const recent = (await getResolvedTrips())
     ))}
   </ul>
   <p><a href={tripsUrl()}>旅の一覧へ</a></p>
+
+  <h2>道具</h2>
+  <ul class="plain">
+    <li><a href={withBase('omawari/')}>東京近郊区間 大廻りルート検索</a><span class="sub">　同じ駅を通らずに長く回るルートを探す</span></li>
+  </ul>
 
   <VisitorCounter />
 </Base>
