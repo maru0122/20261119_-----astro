@@ -1,0 +1,98 @@
+/* 東京近郊区間 大廻りルート検索のページだけの CSS。色と書体は src/styles/tokens.css の変数を使う */
+
+#omawari input,
+#omawari button { font-family: var(--font-mincho); font-size: 16px; color: var(--text); }
+
+.om-form { margin: 24px 0 8px; }
+
+/* 起点・終点 */
+.om-ends { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.om-field { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
+.om-field > span { font-size: 14px; letter-spacing: 0.2em; color: var(--text-sub); }
+.om-field input {
+  padding: 8px 10px; border: 1px solid var(--text-sub); border-radius: 2px;
+  background: var(--note-paper); width: 100%; box-sizing: border-box;
+}
+.om-field input:focus { outline: 2px solid var(--link); outline-offset: 1px; }
+.om-swap {
+  flex: 0 0 auto; padding: 6px 10px; margin-bottom: 2px; border: 1px solid var(--rule);
+  background: var(--paper); border-radius: 2px; cursor: pointer;
+}
+.om-swap:hover { background: var(--desk); }
+
+/* 除外路線 */
+.om-exclude { margin: 20px 0 0; padding: 10px 14px 12px; border: 1px solid var(--rule); border-radius: 2px; }
+.om-exclude legend { padding: 0 6px; letter-spacing: 0.1em; }
+.om-region { border-bottom: 1px dotted var(--rule); }
+.om-region > summary { cursor: pointer; padding: 6px 0; letter-spacing: 0.1em; }
+.om-region-body { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2px 0 10px 18px; align-items: center; }
+.om-check { white-space: nowrap; font-size: 15px; cursor: pointer; }
+.om-check input { accent-color: var(--ink-red); }
+.om-link-button {
+  background: none; border: none; padding: 2px 4px; cursor: pointer;
+  color: var(--link) !important; font-size: 13px !important; text-decoration: underline; text-underline-offset: 3px;
+}
+.om-exclude > .om-link-button { margin-top: 8px; }
+
+/* 検索・中止・途中経過 */
+.om-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.om-actions button {
+  padding: 8px 22px; border: 1px solid var(--text); border-radius: 2px; background: var(--paper);
+  letter-spacing: 0.3em; cursor: pointer;
+}
+.om-actions .om-primary { background: var(--text); color: var(--paper) !important; }
+.om-actions .om-primary:disabled { opacity: 0.45; cursor: default; }
+.om-progress { font-size: 14px; color: var(--text-sub); }
+
+.om-message {
+  margin: 16px 0; padding: 10px 14px; border-left: 4px solid var(--ink-red);
+  background: var(--note-paper); color: var(--ink-red);
+}
+
+/* 結果 */
+.om-result { margin-top: 28px; border-top: 3px double var(--text); padding-top: 18px; }
+.om-summary p { margin: 0 0 4px; }
+.om-ends-line { font-size: 22px; letter-spacing: 0.08em; }
+.om-figures { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
+.om-km { font-size: 26px; font-weight: 800; letter-spacing: 0.04em; }
+.om-status { margin: 10px 0 14px; font-size: 14px; padding: 4px 10px; display: inline-block; border-radius: 2px; }
+.om-status-complete { background: var(--ticket-green); }
+.om-status-timeout,
+.om-status-cancelled { background: var(--ticket-blue); }
+
+.om-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--text); }
+.om-tabs button {
+  padding: 6px 12px 4px; border: 1px solid var(--rule); border-bottom: none; border-radius: 3px 3px 0 0;
+  background: var(--desk); cursor: pointer; font-size: 15px; display: flex; flex-direction: column; align-items: center; line-height: 1.4;
+}
+.om-tabs button[aria-selected="true"] { background: var(--paper); border-color: var(--text); position: relative; top: 1px; font-weight: 600; }
+.om-tab-km { font-size: 12px; color: var(--text-sub); font-weight: 400; }
+
+.om-panel { padding-top: 10px; }
+.om-diff { margin: 4px 0 10px; font-size: 14px; color: var(--text-sub); }
+
+.om-legs { list-style: none; padding: 0; margin: 0; counter-reset: leg; }
+.om-leg { border-bottom: 1px solid var(--rule); padding: 7px 0; }
+.om-leg-head { display: grid; grid-template-columns: 9em 1fr auto; gap: 4px 12px; align-items: baseline; }
+.om-leg-line { font-weight: 600; letter-spacing: 0.05em; }
+.om-leg-km { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.om-transfer {
+  display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 4px; margin-right: 6px;
+  border: 1px solid var(--ink-red); color: var(--ink-red); border-radius: 2px; vertical-align: 2px;
+}
+.om-leg-via { font-size: 13px; color: var(--text-sub); margin: 2px 0 0 9em; padding-left: 12px; }
+.om-leg-via > summary { cursor: pointer; }
+
+.om-csv { margin-top: 16px; }
+.om-csv button { padding: 4px 14px; border: 1px solid var(--text-sub); border-radius: 2px; background: var(--paper); cursor: pointer; font-size: 14px; }
+
+.om-notes { margin-top: 40px; border-top: 1px solid var(--rule); padding-top: 8px; }
+.om-notes ul { padding-left: 1.2em; margin: 0; }
+
+@media (max-width: 560px) {
+  .om-ends-line { font-size: 19px; }
+  .om-km { font-size: 22px; }
+  .om-leg-head { grid-template-columns: 1fr auto; }
+  .om-leg-line { grid-column: 1 / -1; }
+  .om-leg-via { margin-left: 0; }
+}

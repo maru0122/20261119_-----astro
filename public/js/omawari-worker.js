@@ -76,11 +76,13 @@
   // ---- 道を、路線ごとの区間に直す ----
 
   function toRoute(prep, path) {
-    var cur = prep.s, km = 0, stations = [prep.ids[cur]], legs = [];
+    var cur = prep.s, km = 0, stations = [prep.ids[cur]], legs = [], segments = [];
     path.forEach(function (ei) {
       var e = prep.edges[ei], fwd = e.a === cur;
       var st = fwd ? e.stations : e.stations.slice().reverse();
       km += e.km;
+      // 分岐駅から分岐駅までの区間（CSV に使う。同じ路線の中で道があいまいにならないように）
+      segments.push({ line: e.line, from: st[0], to: st[st.length - 1], km: e.km });
       stations.push.apply(stations, st.slice(1));
       var last = legs[legs.length - 1];
       if (last && last.line === e.line) {
@@ -94,7 +96,11 @@
     });
     var lines = [];
     legs.forEach(function (l) { if (lines.indexOf(l.line) < 0) lines.push(l.line); });
-    return { km: km, legs: legs, stations: stations, lines: lines, transfers: Math.max(0, legs.length - 1), edges: path.slice() };
+    return {
+      km: km, legs: legs, segments: segments, stations: stations, lines: lines,
+      transfers: Math.max(0, legs.length - 1),
+      edges: path.map(function (ei) { return prep.edges[ei].orig; }),   // 元のグラフの辺の番号（地図に使う）
+    };
   }
 
   // ---- 最短経路（参考） ----

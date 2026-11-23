@@ -1,0 +1,64 @@
+---
+// 東京近郊区間 大廻りルート検索（OMAWARI_PLAN.md）。探索はブラウザの Web Worker（public/js/omawari-worker.js）で行う。
+import Base from '../../layouts/Base.astro';
+import { withBase } from '../../lib/urls';
+---
+<Base title="東京近郊区間 大廻りルート検索">
+  <link rel="stylesheet" href={withBase('css/omawari.css')} />
+  <div
+    id="omawari"
+    data-graph={withBase('geo/omawari-graph.json')}
+    data-worker={withBase('js/omawari-worker.js')}
+  >
+    <h1>東京近郊区間 大廻りルート検索</h1>
+    <p class="sub">
+      JR東日本の東京近郊区間の中で、同じ駅を二度通らずに起点から終点まで行ける長いルートを探します。
+    </p>
+
+    <form class="om-form" id="om-form" autocomplete="off">
+      <div class="om-ends">
+        <label class="om-field">
+          <span>起点</span>
+          <input type="text" name="from" id="om-from" list="om-stations" placeholder="例：北小金" required />
+        </label>
+        <button type="button" class="om-swap" id="om-swap" title="起点と終点を入れ替える" aria-label="起点と終点を入れ替える">⇄</button>
+        <label class="om-field">
+          <span>終点</span>
+          <input type="text" name="to" id="om-to" list="om-stations" placeholder="例：馬橋" required />
+        </label>
+      </div>
+      <datalist id="om-stations"></datalist>
+
+      <fieldset class="om-exclude">
+        <legend>除外する路線 <span class="sub" id="om-ex-count"></span></legend>
+        <div id="om-regions"><p class="muted">路線を読み込んでいます…</p></div>
+        <button type="button" class="om-link-button" id="om-ex-clear">除外をすべて外す</button>
+      </fieldset>
+
+      <div class="om-actions">
+        <button type="submit" class="om-primary" id="om-search" disabled>検索</button>
+        <button type="button" id="om-cancel" hidden>中止</button>
+        <span class="om-progress" id="om-progress" aria-live="polite"></span>
+      </div>
+    </form>
+
+    <p class="om-message" id="om-message" role="alert" hidden></p>
+
+    <section class="om-result" id="om-result" hidden aria-live="polite">
+      <div class="om-summary" id="om-summary"></div>
+      <p class="om-status" id="om-status"></p>
+      <div class="om-tabs" id="om-tabs" role="tablist" aria-label="候補"></div>
+      <div class="om-panel" id="om-panel" role="tabpanel"></div>
+    </section>
+
+    <aside class="om-notes sub">
+      <ul>
+        <li>距離は地図データ（線路の形）からの概算で、営業キロとは異なります。</li>
+        <li>時刻表は使っていません。その日のうちに回りきれるかは判定しません。</li>
+        <li>分岐駅を通過する列車の折り返しの特例、改札の外での乗り換え（浜川崎など）、特急・グリーン車の料金は扱いません。新幹線は使いません。</li>
+        <li id="om-source"></li>
+      </ul>
+    </aside>
+  </div>
+  <script is:inline src={withBase('js/omawari.js')}></script>
+</Base>

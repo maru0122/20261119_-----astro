@@ -52,15 +52,19 @@ export interface GraphEdge { a: string; b: string; line: string; km: number; via
 export interface OmawariGraph {
   version: 1;
   asOf: string;
+  source?: string;
+  sourceUrl?: string;
+  checkedAt?: string;
   warnings: string[];
   stations: GraphStation[];
   nodes: string[];
   edges: GraphEdge[];
   lines: string[];
+  outside?: string[];   // 近郊区間の外の JR東日本の駅名
 }
 
 export const emptyGraph = (asOf: string, warnings: string[]): OmawariGraph => ({
-  version: 1, asOf, warnings, stations: [], nodes: [], edges: [], lines: [],
+  version: 1, asOf, warnings, stations: [], nodes: [], edges: [], lines: [], outside: [],
 });
 
 // route-resolver.ts の normStation と同じ規則（このファイルは import を持たないので書き写す）
@@ -446,13 +450,25 @@ export function buildGraph(stations: StationRecord[], def: KinkoDef, dist: DistF
     return { id, name: s.name, lat: s.lat, lng: s.lng, lines: [...stationLines.get(id)!].sort() };
   });
 
+  // 近郊区間の外の JR東日本の駅名（ページで「区間の外の駅」と「見つからない駅」を見分けるため）
+  const insideNames = new Set(graphStations.map((s) => normStation(s.name)));
+  const outside = new Set<string>();
+  for (const s of stations) {
+    if (!s.lines.some((l) => !l.abolished && l.company === DEFAULT_COMPANY && !l.line.includes('新幹線'))) continue;
+    if (!insideNames.has(normStation(s.name))) outside.add(s.name);
+  }
+
   return {
     version: 1,
     asOf: def.asOf,
+    source: def.source,
+    sourceUrl: def.sourceUrl || '',
+    checkedAt: def.checkedAt || '',
     warnings,
     stations: graphStations,
     nodes: [...nodeSet].sort(),
     edges,
     lines: [...new Set(edges.map((e) => e.line))].sort(),
+    outside: [...outside].sort(),
   };
 }
