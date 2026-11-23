@@ -47,7 +47,8 @@ export interface EdgeFixes { remove?: EdgeFix[]; add?: EdgeFix[] }
 // ---- 出力の形（/geo/omawari-graph.json） ----
 
 export interface GraphStation { id: string; name: string; lat: number; lng: number; lines: string[] }
-export interface GraphEdge { a: string; b: string; line: string; km: number; via: string[] }
+/** km は小数3桁まで持つ（表示で「約○km」の1桁に丸める）。viaKm は a から各途中駅までの距離（起点・終点で辺を切るため） */
+export interface GraphEdge { a: string; b: string; line: string; km: number; via: string[]; viaKm: number[] }
 export interface OmawariGraph {
   version: 1;
   asOf: string;
@@ -75,7 +76,6 @@ export function hav(lat1: number, lng1: number, lat2: number, lng2: number): num
 
 const DEFAULT_COMPANY = '東日本旅客鉄道';
 const pairKey = (a: string, b: string) => (a < b ? `${a}\t${b}` : `${b}\t${a}`);
-const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /** 隣の駅どうしの距離（km）。line / company はその2駅を結ぶ路線（OMAWARI_PLAN.md 3.4） */
 export type DistFn = (a: StationRecord, b: StationRecord, line?: string, company?: string) => number;
@@ -417,11 +417,13 @@ export function buildGraph(stations: StationRecord[], def: KinkoDef, dist: DistF
       cur = nxt;
     }
     let km = 0;
+    const viaKm: number[] = [];
     for (let i = 1; i < seq.length; i++) {
       const k = pairKey(seq[i - 1], seq[i]);
       km += dist(idx.byId.get(seq[i - 1])!, idx.byId.get(seq[i])!, edgeLine.get(k), edgeCompany.get(k));
+      if (i < seq.length - 1) viaKm.push(Math.round(km * 1000) / 1000);
     }
-    edges.push({ a: start, b: cur, line, km: round1(km), via: seq.slice(1, -1) });
+    edges.push({ a: start, b: cur, line, km: Math.round(km * 1000) / 1000, via: seq.slice(1, -1), viaKm });
   };
   for (const n of [...nodeSet].sort()) {
     for (const m of [...adj.get(n)!.keys()].sort()) if (!used.has(pairKey(n, m))) walk(n, m);
