@@ -49,6 +49,11 @@ export interface EdgeFixes { remove?: EdgeFix[]; add?: EdgeFix[] }
 export interface GraphStation { id: string; name: string; lat: number; lng: number; lines: string[] }
 /** km は小数3桁まで持つ（表示で「約○km」の1桁に丸める）。viaKm は a から各途中駅までの距離（起点・終点で辺を切るため） */
 export interface GraphEdge { a: string; b: string; line: string; km: number; via: string[]; viaKm: number[] }
+export interface CsvFixes {
+  splitAt: { line: string; from: string; to: string; via: string }[];
+  blankLine: { line: string; station: string }[];
+}
+
 export interface OmawariGraph {
   version: 1;
   asOf: string;
@@ -61,6 +66,7 @@ export interface OmawariGraph {
   edges: GraphEdge[];
   lines: string[];
   outside?: string[];   // 近郊区間の外の JR東日本の駅名
+  csvFixes?: CsvFixes;  // CSV をコピーするときの直し方（data/omawari/csv-fixes.json）
 }
 
 export const emptyGraph = (asOf: string, warnings: string[]): OmawariGraph => ({

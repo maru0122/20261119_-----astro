@@ -22,7 +22,6 @@
     regions: $('om-regions'), exCount: $('om-ex-count'), exClear: $('om-ex-clear'),
     search: $('om-search'), cancel: $('om-cancel'), progress: $('om-progress'), message: $('om-message'),
     result: $('om-result'), summary: $('om-summary'), status: $('om-status'), tabs: $('om-tabs'), panel: $('om-panel'),
-    source: $('om-source'),
   };
 
   // 本体の normStation と同じ規則
@@ -59,11 +58,6 @@
         .sort(function (a, b) { return a.name.localeCompare(b.name, 'ja'); })
         .map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join('');
       buildRegions(g.lines);
-      if (g.source) {
-        el.source.innerHTML = '東京近郊区間の範囲：' +
-          (g.sourceUrl ? '<a href="' + esc(g.sourceUrl) + '" rel="noopener">' + esc(g.source) + '</a>' : esc(g.source)) +
-          (g.checkedAt ? '（' + esc(g.checkedAt) + ' 確認）' : '');
-      }
       el.search.disabled = false;
       fromQuery();
     })
@@ -461,12 +455,33 @@
     var route = nameOf(current.from) + '発' + nameOf(current.to) + '行 大廻り';
     var rows = [['route', 'line', 'company', 'from', 'to']];
     // 分岐駅ごとに1行（同じ路線の中で、本体が別の道を選ばないように）
-    c.segments.forEach(function (s) { rows.push([route, s.line, '東日本旅客鉄道', nameOf(s.from), nameOf(s.to)]); });
+    c.segments.forEach(function (s) {
+      csvRows(s.line, nameOf(s.from), nameOf(s.to), s.stations && s.stations.map(nameOf)).forEach(function (r) { rows.push([route].concat(r)); });
+    });
     return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
+  }
+  // 1区間を CSV の行（line, company, from, to）にする。本体の経路計算が別の道を選んだり解けなかったりする所は、
+  // data/omawari/csv-fixes.json の直し方を当てる（splitAt：途中の駅で分ける → blankLine：路線を空にする）
+  function csvRows(line, a, b, names) {
+    var f = (graph && graph.csvFixes) || {};
+    var same = function (x, y) { return norm(x) === norm(y); };
+    var pieces = [[a, b]];
+    (f.splitAt || []).some(function (sp) {
+      if (sp.line !== line || !(same(a, sp.from) && same(b, sp.to) || same(a, sp.to) && same(b, sp.from))) return false;
+      var via = (names || []).filter(function (x) { return same(x, sp.via); })[0];
+      if (!via) return false;   // この区間は via を通らない（例：塩尻〜岡谷のみどり湖経由）
+      pieces = [[a, via], [via, b]];
+      return true;
+    });
+    return pieces.map(function (p) {
+      var free = (f.blankLine || []).some(function (x) { return x.line === line && (same(x.station, p[0]) || same(x.station, p[1])); });
+      return [free ? '' : line, free ? '' : '東日本旅客鉄道', p[0], p[1]];
+    });
   }
   function copyCsv(c) {
     var text = toCsv(c), note = $('om-csv-note');
-    var done = function () { note.textContent = 'コピーしました（' + c.segments.length + '行）'; };
+    var n = text.trim().split('\n').length - 1;
+    var done = function () { note.textContent = 'コピーしました（' + n + '行）'; };
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
     } else { fallback(text); done(); }

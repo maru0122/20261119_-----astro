@@ -109,6 +109,7 @@
 .om-csv button { padding: 4px 14px; border: 1px solid var(--text-sub); border-radius: 2px; background: var(--paper); cursor: pointer; font-size: 14px; }
 
 .om-notes { margin-top: 40px; border-top: 1px solid var(--rule); padding-top: 8px; }
+.om-notes h2 { font-size: 15px; margin: 14px 0 4px; letter-spacing: 0.2em; color: var(--text); }
 .om-notes ul { padding-left: 1.2em; margin: 0; }
 
 @media (max-width: 560px) {

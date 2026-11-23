@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   buildGraph, emptyGraph, makeTrackDist, straightDist,
-  type DistFn, type EdgeFixes, type KinkoDef, type OmawariGraph, type StationRecord,
+  type CsvFixes, type DistFn, type EdgeFixes, type KinkoDef, type OmawariGraph, type StationRecord,
 } from '../../lib/omawari/build-graph';
 
 const readJson = (f: string) => JSON.parse(fs.readFileSync(path.resolve(f), 'utf8'));
@@ -25,6 +25,13 @@ function makeGraph(): OmawariGraph {
     let dist: DistFn = straightDist;
     try { dist = makeTrackDist(readJson('src/data/lines.geojson').features).dist; } catch (e) { extra.push(`線路の形を読めないので直線距離にしました: ${(e as Error).message}`); }
     const g = buildGraph(stations, def, dist, fixes);
+    try {
+      const cf = readJson('data/omawari/csv-fixes.json');
+      g.csvFixes = {
+        splitAt: (cf.splitAt || []).map((x: CsvFixes['splitAt'][number]) => ({ line: x.line, from: x.from, to: x.to, via: x.via })),
+        blankLine: (cf.blankLine || []).map((x: CsvFixes['blankLine'][number]) => ({ line: x.line, station: x.station })),
+      };
+    } catch (e) { extra.push(`CSV の直し方を読めませんでした: ${(e as Error).message}`); }
     g.warnings.push(...extra);
     return g;
   } catch (e) {

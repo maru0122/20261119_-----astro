@@ -4,6 +4,7 @@
 import Base from '../../layouts/Base.astro';
 import '../../styles/paper-map.css';
 import { withBase } from '../../lib/urls';
+import kinko from '../../../data/omawari/kinko-tokyo.json';
 ---
 <Base title="東京近郊区間 大廻りルート検索">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -61,11 +62,27 @@ import { withBase } from '../../lib/urls';
     </section>
 
     <aside class="om-notes sub">
+      <h2>注記</h2>
       <ul>
-        <li>距離は地図データ（線路の形）からの概算で、営業キロとは異なります。</li>
-        <li>時刻表は使っていません。その日のうちに回りきれるかは判定しません。</li>
-        <li>分岐駅を通過する列車の折り返しの特例、改札の外での乗り換え（浜川崎など）、特急・グリーン車の料金は扱いません。新幹線は使いません。</li>
-        <li id="om-source"></li>
+        <li>距離は地図データ（線路の形）から出した概算で、営業キロとは数％ずれることがあります。きっぷの運賃の計算には使えません。</li>
+        <li>時刻表は使っていません。列車がつながるか、その日のうちに回りきれるかは判定しません。</li>
+        <li>分岐駅を通過する列車に乗るときの折り返しの特例、改札の外での乗り換え（浜川崎など）、特急・グリーン車の料金は扱いません。新幹線は使いません。</li>
+        <li>
+          東京近郊区間の範囲は {kinko.checkedAt} に JR東日本の案内で確かめたものです。範囲が変わることがあるので、乗る前に
+          {kinko.sourceUrl ? <a href={kinko.sourceUrl} rel="noopener">公式の案内</a> : '公式の案内'}
+          で確かめてください。
+        </li>
+        <li>大廻り乗車は、きっぷの経路の特例を使った乗り方です。途中で改札を出ることはできません。</li>
+      </ul>
+      <h2>出典</h2>
+      <ul>
+        <li>
+          東京近郊区間の範囲：{kinko.sourceUrl ? <a href={kinko.sourceUrl} rel="noopener">{kinko.source}</a> : kinko.source}（{kinko.checkedAt} 確認）
+        </li>
+        <li>
+          駅と線路：<a href="https://nlftp.mlit.go.jp/ksj/" rel="noopener">国土数値情報（鉄道データ）</a>（国土交通省）N02-20（2020年時点）を加工
+        </li>
+        <li>背景地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" rel="noopener">地理院タイル</a>（国土地理院）</li>
       </ul>
     </aside>
   </div>

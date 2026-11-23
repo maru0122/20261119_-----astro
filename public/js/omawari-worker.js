@@ -82,7 +82,7 @@
       var st = fwd ? e.stations : e.stations.slice().reverse();
       km += e.km;
       // 分岐駅から分岐駅までの区間（CSV に使う。同じ路線の中で道があいまいにならないように）
-      segments.push({ line: e.line, from: st[0], to: st[st.length - 1], km: e.km });
+      segments.push({ line: e.line, from: st[0], to: st[st.length - 1], km: e.km, stations: st.slice() });
       stations.push.apply(stations, st.slice(1));
       var last = legs[legs.length - 1];
       if (last && last.line === e.line) {
