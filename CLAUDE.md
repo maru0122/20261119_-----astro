@@ -1,8 +1,23 @@
+# 鉄道旅マップ（Astro）
 
-# このブランチ（feature/omawari）のルール
-- 東京近郊区間の大廻りルート検索ツールだけを作る。計画は OMAWARI_PLAN.md。Step 単位で進め、完了条件を確かめてから次へ進む。
-- 既存のファイルは変更しない。読むのはよい（src/data/stations.json、/geo/base/*.json、Base.astro、tokens.css など）。
-- package.json、PROJECT_PLAN.md、scripts/build-data.ts、src/lib/route-resolver.ts、public/js/trip-map.js は触らない。
-- src/pages/index.astro は O-6 でリンクを足すときだけ触る。
+## 進め方
+- 計画は PROJECT_PLAN.md。Step 単位で進め、完了条件を確かめてから次へ進む。終わった Step は PROJECT_PLAN.md に反映する。
+- 守るべきルール（著作権・プライバシー・数えない・出典表示）は PROJECT_PLAN.md の「6. 守るべきルール」に従う。
+
+## コマンド
+- `npm run dev` / `npm run build`：どちらも先に `npm run build:data`（scripts/build-data.ts）が走る。
+- .ts のスクリプトは Node 24 でそのまま実行する（`node scripts/x.ts`）。追加のパッケージは入れない。
+
+## 触るときに気をつけるファイル
+- public/data/*.js（N02-20、廃線、extra-data）と public/js/routes.js は「元のまま」のデータ・コード。書き換えない。
+- src/lib/route-resolver.ts は routes.js からロジックを変えずに移したもの。結果（経路・距離）が変わる修正は、両方を直すか routes.js を廃止してから行う。
+- 旅のページの出力が変わる変更をしたら、変更前後の `npm run build` の dist を比べて、意図しないページが変わっていないことを確かめる。
+
+## 東京近郊区間 大廻りルート検索（/omawari/）
+- 計画と確認方法は OMAWARI_PLAN.md。ファイルは src/pages/omawari/、src/lib/omawari/、public/js/omawari*.js、public/css/omawari.css、data/omawari/。
+- 近郊区間の範囲（data/omawari/kinko-tokyo.json）は JR東日本の公式の案内から書き写し、出典と確認日を書く。記憶で書かない。
 - グラフづくりで失敗しても、ビルドを止めない（空のグラフと警告を出す）。
-- 近郊区間の範囲は JR東日本の公式の案内から書き写し、出典と確認日を書く。記憶で書かない。
+- 駅のデータ（stations.json など）や data/omawari/ を変えたら、次で確かめる：
+  - `node scripts/omawari-check.ts`（グラフと距離の確認）
+  - `node scripts/omawari-search-test.ts`（探索のテスト）
+  - `npm run build` のあと `node scripts/omawari-csv-check.ts`（CSV を本体の経路計算で解けるか）
