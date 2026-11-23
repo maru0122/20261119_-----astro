@@ -292,8 +292,8 @@
     html += '<ol class="om-legs">' + c.legs.map(function (l, i) {
       var mid = l.stations.slice(1, -1).map(nameOf);
       return '<li class="om-leg">' +
-        '<div class="om-leg-head">' +
-        '<span class="om-leg-line">' + esc(l.line) + '</span>' +
+        '<div class="om-leg-head" data-leg="' + i + '" title="地図でこの区間を見る">' +
+        '<span class="om-leg-line"><span class="om-leg-sw" style="background:' + legColor(i) + '"></span>' + esc(l.line) + '</span>' +
         '<span class="om-leg-ends">' + (i ? '<span class="om-transfer" title="乗り換え">乗換</span>' : '') +
         esc(nameOf(l.from)) + ' ▶ ' + esc(nameOf(l.to)) + '</span>' +
         '<span class="om-leg-km">約' + km1(l.km) + 'km</span>' +
@@ -306,7 +306,153 @@
     el.panel.innerHTML = html;
     el.panel.setAttribute('aria-labelledby', 'om-tab-' + current.tab);
     $('om-csv').addEventListener('click', function () { copyCsv(c); });
+    drawRoute(c);
     root.dispatchEvent(new CustomEvent('omawari:select', { detail: { candidate: c, from: current.from, to: current.to } }));
+  }
+
+  // 経路情報の区間を押すと、地図をその区間に寄せる
+  el.panel.addEventListener('click', function (ev) {
+    var h = ev.target.closest('.om-leg-head[data-leg]');
+    if (h) focusLeg(Number(h.dataset.leg));
+  });
+
+  // ---- ルート図（OMAWARI_PLAN.md O-4）。背景は地理院タイルと /geo/base/ の路線（trip-map.js と同じデータを読むだけ） ----
+  var BASE_URL = root.dataset.baseUrl || '';
+  var LEG_COLORS = ['#B5352A', '#1F3550', '#2f6b3a', '#8a5a14', '#5B3F86', '#1f6f7a'];
+  function legColor(i) { return LEG_COLORS[i % LEG_COLORS.length]; }
+  var mv = null;   // { map, route, legBounds, all }
+
+  function ensureMap() {
+    if (mv) { mv.map.invalidateSize(); return mv; }
+    if (typeof L === 'undefined' || !$('map')) return null;
+    var map = L.map('map', { preferCanvas: true, zoomSnap: 0.25 }).setView([35.9, 139.9], 8);
+    L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a> / 国土数値情報（鉄道データ）',
+      maxZoom: 18, minZoom: 5,
+    }).addTo(map);
+    map.createPane('routePane'); map.getPane('routePane').style.zIndex = 450;
+    map.createPane('stationPane'); map.getPane('stationPane').style.zIndex = 460;
+    mv = {
+      map: map,
+      routeRenderer: L.svg({ pane: 'routePane' }),
+      stationRenderer: L.svg({ pane: 'stationPane' }),
+      route: L.featureGroup().addTo(map),
+      dots: L.layerGroup(),
+      legBounds: [], all: null,
+    };
+    var toggleDots = function () { if (map.getZoom() >= 10) mv.dots.addTo(map); else map.removeLayer(mv.dots); };
+    map.on('zoomend', toggleDots);
+    toggleDots();
+    // 「経路全体」ボタン（区間に寄ったあと、全体に戻す）
+    var Fit = L.Control.extend({
+      options: { position: 'topleft' },
+      onAdd: function () {
+        var b = L.DomUtil.create('button', 'om-fit');
+        b.type = 'button';
+        b.textContent = '経路全体';
+        L.DomEvent.disableClickPropagation(b);
+        L.DomEvent.on(b, 'click', function () { if (mv.all) map.fitBounds(mv.all, { padding: [30, 30] }); });
+        return b;
+      },
+    });
+    map.addControl(new Fit());
+    initBase(map);
+    return mv;
+  }
+
+  // 背景の路線：引いた表示（ズーム9未満）は全国の概略図、寄ると画面に入った区画だけ読む。廃線は描かない
+  function initBase(map) {
+    if (!BASE_URL) return;
+    var renderer = L.canvas({ tolerance: 4 });
+    var overviewLayer = L.layerGroup(), tileLayer = L.layerGroup();
+    var overview = null, tileSet = {}, loaded = {}, seen = {};
+    var makeLine = function (l) {
+      var jr = (l.c || '').indexOf('旅客鉄道') >= 0;
+      var style = l.o === '1' ? { color: '#1F3550', weight: 2, opacity: 0.35 }
+        : jr ? { color: '#3d3833', weight: 2, opacity: 0.45 } : { color: '#6b635a', weight: 1, opacity: 0.4 };
+      style.renderer = renderer;
+      var pl = L.polyline(l.p, style);
+      pl.bindTooltip(esc(l.n) + '（' + esc(l.c) + '）', { sticky: true, className: 'line-hover', direction: 'top' });
+      return pl;
+    };
+    var update = function () {
+      if (!overview) return;
+      if (map.getZoom() < 9) { map.removeLayer(tileLayer); overviewLayer.addTo(map); return; }
+      map.removeLayer(overviewLayer); tileLayer.addTo(map);
+      var T = overview.tile, b = map.getBounds().pad(0.2);
+      for (var x = Math.floor(b.getWest() / T); x <= Math.floor(b.getEast() / T); x++) {
+        for (var y = Math.floor(b.getSouth() / T); y <= Math.floor(b.getNorth() / T); y++) {
+          var k = x + '_' + y;
+          if (!tileSet[k] || loaded[k]) continue;
+          loaded[k] = true;
+          (function (k) {
+            fetch(BASE_URL + k + '.json').then(function (r) { return r.json(); }).then(function (t) {
+              t.lines.forEach(function (l) {
+                if (seen[l.i] || l.s) return;   // 区画をまたぐ線は1回だけ。廃線は描かない
+                seen[l.i] = true;
+                tileLayer.addLayer(makeLine(l));
+              });
+            }).catch(function () { delete loaded[k]; });
+          })(k);
+        }
+      }
+    };
+    fetch(BASE_URL + 'overview.json').then(function (r) { return r.json(); }).then(function (o) {
+      overview = o;
+      o.tiles.forEach(function (k) { tileSet[k] = true; });
+      o.lines.forEach(function (l) { if (!l.s) overviewLayer.addLayer(makeLine(l)); });
+      update();
+    }).catch(function () { /* 背景が無くても経路は描ける */ });
+    map.on('moveend', update);
+  }
+
+  function drawRoute(c) {
+    var m = ensureMap();
+    if (!m) return;
+    m.route.clearLayers();
+    m.legBounds = [];
+    var ll = function (id) { var s = byId[id]; return [s.lat, s.lng]; };
+    c.legs.forEach(function (leg, i) {
+      var pts = leg.stations.map(ll);
+      var tip = esc(leg.line) + '　' + esc(nameOf(leg.from)) + ' ▶ ' + esc(nameOf(leg.to)) + '　約' + km1(leg.km) + 'km';
+      // 下に白い縁を敷いて、背景の路線と見分けやすくする
+      m.route.addLayer(L.polyline(pts, { color: '#fffdf6', weight: 9, opacity: 0.85, renderer: m.routeRenderer, interactive: false, lineJoin: 'round', lineCap: 'round' }));
+      var pl = L.polyline(pts, { color: legColor(i), weight: 5, opacity: 0.9, renderer: m.routeRenderer, lineJoin: 'round', lineCap: 'round' });
+      pl.bindTooltip(tip, { sticky: true, className: 'line-hover' });
+      m.route.addLayer(pl);
+      m.legBounds.push(L.latLngBounds(pts));
+    });
+    // 途中の駅（小さな点。引いた表示では線の色を隠すので、ズーム10以上だけ出す）
+    m.dots.clearLayers();
+    c.stations.slice(1, -1).forEach(function (id) {
+      var dot = L.circleMarker(ll(id), { pane: 'stationPane', renderer: m.stationRenderer, radius: 2.5, color: '#2A2622', weight: 1, fillColor: '#fff', fillOpacity: 1 });
+      dot.bindTooltip(esc(nameOf(id)), { direction: 'top', className: 'line-hover' });
+      m.dots.addLayer(dot);
+    });
+    // 乗り換えの駅
+    c.legs.forEach(function (leg, i) {
+      if (!i) return;
+      var mk = L.circleMarker(ll(leg.from), { pane: 'stationPane', renderer: m.stationRenderer, radius: 4.5, color: '#2A2622', weight: 2, fillColor: '#fff', fillOpacity: 1 });
+      mk.bindTooltip('乗換　' + esc(nameOf(leg.from)) + '<br>' + esc(c.legs[i - 1].line) + ' → ' + esc(leg.line), { direction: 'top', className: 'line-hover' });
+      m.route.addLayer(mk);
+    });
+    // 起点・終点の札（近い2駅でも重ならないように、起点は上、終点は下に出す）
+    [[current.from, '起点', 'top', [0, -10]], [current.to, '終点', 'bottom', [0, 10]]].forEach(function (a) {
+      var mk = L.circleMarker(ll(a[0]), { pane: 'stationPane', renderer: m.stationRenderer, radius: 8, color: '#2A2622', weight: 3, fillColor: a[1] === '起点' ? '#B5352A' : '#1F3550', fillOpacity: 1 });
+      mk.bindTooltip('<span class="om-tag">' + a[1] + '</span>' + esc(nameOf(a[0])), { permanent: true, direction: a[2], offset: a[3], className: 'route-station-label' });
+      m.route.addLayer(mk);
+    });
+    m.all = L.latLngBounds(c.stations.map(ll));
+    m.map.fitBounds(m.all, { padding: [30, 30] });
+  }
+
+  function focusLeg(i) {
+    if (!mv || !mv.legBounds[i]) return;
+    var mapEl = $('map');
+    if (mapEl.getBoundingClientRect().top < 0 || mapEl.getBoundingClientRect().bottom > window.innerHeight) {
+      mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    mv.map.fitBounds(mv.legBounds[i], { padding: [40, 40], maxZoom: 13 });
   }
 
   // ---- CSV（本体の旅の CSV の形：route,line,company,from,to） ----

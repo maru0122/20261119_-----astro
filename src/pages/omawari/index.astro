@@ -1,14 +1,18 @@
 ---
 // 東京近郊区間 大廻りルート検索（OMAWARI_PLAN.md）。探索はブラウザの Web Worker（public/js/omawari-worker.js）で行う。
+// 地図の見た目は既存の paper-map.css（紙の路線図風）を読むだけで使う。描画は public/js/omawari.js
 import Base from '../../layouts/Base.astro';
+import '../../styles/paper-map.css';
 import { withBase } from '../../lib/urls';
 ---
 <Base title="東京近郊区間 大廻りルート検索">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href={withBase('css/omawari.css')} />
   <div
     id="omawari"
     data-graph={withBase('geo/omawari-graph.json')}
     data-worker={withBase('js/omawari-worker.js')}
+    data-base-url={withBase('geo/base/')}
   >
     <h1>東京近郊区間 大廻りルート検索</h1>
     <p class="sub">
@@ -48,7 +52,12 @@ import { withBase } from '../../lib/urls';
       <div class="om-summary" id="om-summary"></div>
       <p class="om-status" id="om-status"></p>
       <div class="om-tabs" id="om-tabs" role="tablist" aria-label="候補"></div>
-      <div class="om-panel" id="om-panel" role="tabpanel"></div>
+      <div class="om-body">
+        <div class="om-panel" id="om-panel" role="tabpanel"></div>
+        <div class="om-map-col">
+          <div class="map-wrap om-map-wrap"><div id="map" aria-label="ルート図"></div></div>
+        </div>
+      </div>
     </section>
 
     <aside class="om-notes sub">
@@ -60,5 +69,6 @@ import { withBase } from '../../lib/urls';
       </ul>
     </aside>
   </div>
+  <script is:inline src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script is:inline src={withBase('js/omawari.js')}></script>
 </Base>
