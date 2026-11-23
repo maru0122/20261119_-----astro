@@ -1,0 +1,28 @@
+{
+  "note": "stations.json の隣の駅（prev/next）のうち、実際には隣でないもの（remove）と、抜けているもの（add）。大廻りのグラフだけで使う。stations.json は変えない。",
+  "source": "日本語版ウィキペディアの各駅の記事（隣の駅の欄）",
+  "checkedAt": "2026-11-23",
+  "remove": [
+    { "line": "東北線", "a": "尾久", "b": "上中里", "note": "尾久の隣は上野・赤羽 https://ja.wikipedia.org/wiki/尾久駅" },
+    { "line": "東北線", "a": "尾久", "b": "王子", "note": "同上" },
+    { "line": "東北線", "a": "尾久", "b": "西日暮里", "note": "同上。西日暮里の隣は田端・日暮里 https://ja.wikipedia.org/wiki/西日暮里駅" },
+    { "line": "東海道線", "a": "大井町", "b": "西大井", "note": "西大井の隣は品川・武蔵小杉 https://ja.wikipedia.org/wiki/西大井駅 、大井町の隣は品川・大森 https://ja.wikipedia.org/wiki/大井町駅" },
+    { "line": "東海道線", "a": "新川崎", "b": "川崎", "note": "新川崎の隣は武蔵小杉・（鶴見）・横浜 https://ja.wikipedia.org/wiki/新川崎駅" },
+    { "line": "東海道線", "a": "浜松町", "b": "高輪ゲートウェイ", "note": "高輪ゲートウェイの隣は田町・品川 https://ja.wikipedia.org/wiki/高輪ゲートウェイ駅" },
+    { "line": "中央線", "a": "みどり湖", "b": "川岸", "note": "みどり湖の隣は岡谷・塩尻 https://ja.wikipedia.org/wiki/みどり湖駅 、川岸の隣は岡谷・辰野 https://ja.wikipedia.org/wiki/川岸駅" },
+    { "line": "中央線", "a": "みどり湖", "b": "小野", "note": "小野の隣は信濃川島・塩尻 https://ja.wikipedia.org/wiki/小野駅_(長野県)" },
+    { "line": "京葉線", "a": "二俣新町", "b": "西船橋", "note": "二俣新町の隣は市川塩浜・南船橋 https://ja.wikipedia.org/wiki/二俣新町駅" },
+    { "line": "成田線", "a": "下総松崎", "b": "久住", "note": "下総松崎の隣は安食・成田 https://ja.wikipedia.org/wiki/下総松崎駅" },
+    { "line": "成田線", "a": "下総松崎", "b": "空港第2ビル", "note": "同上" },
+    { "line": "成田線", "a": "久住", "b": "空港第2ビル", "note": "空港第2ビルの隣は成田・成田空港 https://ja.wikipedia.org/wiki/空港第2ビル駅" },
+    { "line": "武蔵野線", "a": "武蔵浦和", "b": "与野", "note": "大宮支線は西浦和〜与野（別所信号場） https://ja.wikipedia.org/wiki/西浦和駅" },
+    { "line": "総武線", "a": "馬喰町", "b": "両国", "note": "馬喰町の隣は新日本橋・錦糸町 https://ja.wikipedia.org/wiki/馬喰町駅 、両国の隣は浅草橋・錦糸町 https://ja.wikipedia.org/wiki/両国駅" },
+    { "line": "総武線", "a": "馬喰町", "b": "浅草橋", "note": "浅草橋の隣は秋葉原・両国 https://ja.wikipedia.org/wiki/浅草橋駅" }
+  ],
+  "add": [
+    { "line": "東北線", "a": "尾久", "b": "上野", "note": "https://ja.wikipedia.org/wiki/尾久駅" },
+    { "line": "東北線", "a": "尾久", "b": "赤羽", "note": "同上" },
+    { "line": "総武線", "a": "馬喰町", "b": "錦糸町", "note": "https://ja.wikipedia.org/wiki/馬喰町駅" },
+    { "line": "京葉線", "a": "西船橋", "b": "南船橋", "note": "二俣支線。JR東日本の近郊区間の図に西船橋〜南船橋の線がある。京葉線の記事に「西船橋駅〜蘇我駅 22.4 km」 https://ja.wikipedia.org/wiki/京葉線" }
+  ]
+}

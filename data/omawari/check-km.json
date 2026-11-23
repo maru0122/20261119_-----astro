@@ -1,0 +1,47 @@
+{
+  "note": "距離の求め方（OMAWARI_PLAN.md 3.4）を確かめる区間と、その営業キロ。グラフの概算との差が3%以内なら合格。",
+  "source": "日本語版ウィキペディアの各路線の記事（路線諸元・概要・駅一覧）",
+  "checkedAt": "2026-11-23",
+  "items": [
+    {
+      "name": "山手線一周（運転系統）",
+      "km": 34.5,
+      "sourceUrl": "https://ja.wikipedia.org/wiki/山手線",
+      "segments": [
+        { "line": "山手線", "from": "品川", "to": "田端", "via": ["新宿"] },
+        { "line": "東北線", "from": "田端", "to": "東京" },
+        { "line": "東海道線", "from": "東京", "to": "品川" }
+      ]
+    },
+    {
+      "name": "武蔵野線 府中本町〜西船橋",
+      "km": 71.8,
+      "sourceUrl": "https://ja.wikipedia.org/wiki/武蔵野線",
+      "segments": [{ "line": "武蔵野線", "from": "府中本町", "to": "西船橋" }]
+    },
+    {
+      "name": "南武線 川崎〜立川",
+      "km": 35.5,
+      "sourceUrl": "https://ja.wikipedia.org/wiki/南武線",
+      "segments": [{ "line": "南武線", "from": "川崎", "to": "立川" }]
+    },
+    {
+      "name": "横浜線 東神奈川〜八王子",
+      "km": 42.6,
+      "sourceUrl": "https://ja.wikipedia.org/wiki/横浜線",
+      "segments": [{ "line": "横浜線", "from": "東神奈川", "to": "八王子" }]
+    },
+    {
+      "name": "八高線 八王子〜倉賀野",
+      "km": 92.0,
+      "sourceUrl": "https://ja.wikipedia.org/wiki/八高線",
+      "segments": [{ "line": "八高線", "from": "八王子", "to": "倉賀野" }]
+    },
+    {
+      "name": "京葉線 東京〜蘇我",
+      "km": 43.0,
+      "sourceUrl": "https://ja.wikipedia.org/wiki/京葉線",
+      "segments": [{ "line": "京葉線", "from": "東京", "to": "蘇我" }]
+    }
+  ]
+}
