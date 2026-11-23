@@ -62,6 +62,7 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 | `public/data/N02-20_Station.js` | 元のまま。駅 10,267件。**駅のグループコードが無い** |
 | `public/data/abandoned_railway.js` | 元のまま。廃線 335本（約332路線名）。`EX_status` に「1986年廃止」などの形で廃止年が入っている |
 | `public/data/abandoned_station.js` | 元のまま。廃駅 4,338件。廃止年つき |
+| `src/pages/omawari/`、`public/js/omawari*.js`、`src/lib/omawari/`、`data/omawari/` | `/omawari/`：東京近郊区間 大廻りルート検索（分岐駅グラフはビルド時、探索はブラウザの Web Worker）。計画と確認方法は `OMAWARI_PLAN.md` |
 
 登録済みの旅：`sample-sheet`（元の公開 CSV）、`サンプル九州旅行`（動作確認用）、`20261120`（新宿発大廻帰宅）、`miyawaki-saicho-katamichi-1978`（宮脇俊三『最長片道切符の旅』、Step 5）。
 
