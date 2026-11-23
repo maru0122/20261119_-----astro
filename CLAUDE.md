@@ -9,7 +9,8 @@
 - .ts のスクリプトは Node 24 でそのまま実行する（`node scripts/x.ts`）。追加のパッケージは入れない。
 
 ## 触るときに気をつけるファイル
-- public/data/*.js（N02-20、廃線、extra-data）と public/js/routes.js は「元のまま」のデータ・コード。書き換えない。
+- public/data/ の N02-20_*.js と abandoned_*.js は「元のまま」のデータ。書き換えない。足りない線路・駅・航路は public/data/extra-data.js に追記する（本体もブラウザ版も同じファイルを読む）。
+- public/js/routes.js は元のコード。経路計算のロジックを変えるときは、src/lib/route-resolver.ts と同じ修正を両方に入れる。
 - src/lib/route-resolver.ts は routes.js からロジックを変えずに移したもの。結果（経路・距離）が変わる修正は、両方を直すか routes.js を廃止してから行う。
 - 旅のページの出力が変わる変更をしたら、変更前後の `npm run build` の dist を比べて、意図しないページが変わっていないことを確かめる。
 

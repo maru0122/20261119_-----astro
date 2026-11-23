@@ -286,7 +286,11 @@
         const stOf = name => {
             const s = findStation(name, rec.line, rec.company);
             if (!s) throw new Error(`駅「${name}」が路線「${rec.line}」に見つかりません`);
-            return nearestNode(g, s.lat, s.lng);
+            const n = nearestNode(g, s.lat, s.lng);
+            // 線路データが駅の近くまで無い（途中までしか収録されていない等）と、遠くの端に吸着して誤った経路になる
+            const d = hav(n.p, [s.lng, s.lat]);
+            if (d > 1000) throw new Error(`駅「${name}」の近くに「${rec.line}」の線路データがありません（最寄りの線路まで${(d / 1000).toFixed(1)}km）`);
+            return n;
         };
         let a, b;
         if (rec.from && rec.to) { a = stOf(rec.from); b = stOf(rec.to); }
