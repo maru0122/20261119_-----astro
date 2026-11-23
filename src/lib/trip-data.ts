@@ -186,7 +186,8 @@ function computePasses(ctx: Ctx, entry: TripEntry, routes: ResolvedRoute[]): Arr
   const legs = routes.flatMap((r) => r.legs.map((leg) => ({ leg, route: r.name }))).sort((a, b) => a.leg.rowNo - b.leg.rowNo);
   let prevEnd: { id: string; idx: number } | null = null;
   for (const { leg, route } of legs) {
-    const base = { trip: entry.id, traveler: entry.traveler, route, date: normDate(leg.date), line: leg.line };
+    // 区間に日付が無ければ、旅の期間の年だけを入れる（駅ページで年代順に並べるため。月日は出さない）
+    const base = { trip: entry.id, traveler: entry.traveler, route, date: normDate(leg.date) || (entry.period?.start ?? '').slice(0, 4), line: leg.line };
     const seq = leg.stations;
     if (leg.parts.length !== 1 || (!leg.from && !leg.to)) { // 路線全体: すべて通過
       for (const id of seq) out.push({ ...base, stationId: id, role: 'pass' });
