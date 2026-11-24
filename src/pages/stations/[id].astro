@@ -125,18 +125,13 @@ for (const it of items) {
   <section aria-labelledby="note">
     <div class="note-head">
       <h2 id="note">駅ノート</h2>
-      {!st.abolished && <span class="sub">書き込みは翌朝、ノートに綴じられます</span>}
     </div>
+    <!-- 駅ノートは後回し（PROJECT_PLAN.md の Step 9）。書き込みの案内とボタンは、書けるようになるまで出さない -->
     <div class={`note ${st.abolished ? 'closed-note' : ''}`}>
       {st.abolished
         ? <p>この駅のノートは閉じられています。読むことだけができます。</p>
         : <p>まだ書き込みはありません。</p>}
     </div>
-    {!st.abolished && (
-      <div class="note-actions">
-        <button type="button" disabled>ノートに書く（準備中）</button>
-      </div>
-    )}
   </section>
 </Base>
 
@@ -187,9 +182,6 @@ for (const it of items) {
   .note { min-height: 180px; box-sizing: border-box; padding: 0 28px; background: repeating-linear-gradient(to bottom, transparent 0 35px, var(--note-rule) 35px 36px), var(--note-paper); box-shadow: 0 4px 12px rgba(80,60,20,0.10); font-family: var(--font-hand); font-size: 18px; line-height: 36px; color: #2B2A33; }
   .note p { margin: 0; padding-top: 0; }
   .closed-note { opacity: .75; }
-  .note-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
-  .note-actions button { font-family: var(--font-mincho); font-size: 15px; letter-spacing: 0.2em; color: var(--text); background: transparent; border: 1px solid var(--text); padding: 10px 22px; min-height: 44px; }
-  .note-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
   @media (max-width: 640px) {
     .stamps { flex-wrap: nowrap; overflow-x: auto; gap: 24px; scroll-snap-type: x proximity; }

@@ -29,6 +29,8 @@ const trips = defineCollection({
     source: z.object({ book: z.string(), pages: z.string().optional() }).optional(),
     /** 「泊」にする駅名（区間の終点で、その駅に泊まった場合） */
     stays: z.array(z.string()).optional(),
+    /** 下書き。true なら公開するビルドに出さない（npm run dev では出す） */
+    draft: z.boolean().optional(),
   }),
 });
 

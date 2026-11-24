@@ -1,0 +1,85 @@
+---
+// データと出典: 使っているデータ・地図・プログラムの出典、作家の旅の出典、データの限界
+import Base from '../layouts/Base.astro';
+import { getResolvedTrips } from '../lib/trip-data';
+import { getTravelers } from '../lib/trips';
+import { travelerUrl, tripUrl } from '../lib/urls';
+
+const travelers = await getTravelers();
+const authorTrips = (await getResolvedTrips())
+  .filter((t) => travelers.get(t.entry.traveler)?.kind === 'author')
+  .sort((a, b) => (a.period?.start || '').localeCompare(b.period?.start || ''));
+---
+<Base title="データと出典" description="このサイトで使っている鉄道データ、地図、プログラムの出典と、データの限界。">
+  <h1>データと出典</h1>
+
+  <h2>鉄道のデータ</h2>
+  <dl class="credits">
+    <dt>路線と駅</dt>
+    <dd>
+      「国土数値情報（鉄道データ）」（国土交通省）を加工して作成。2020年時点のデータ（N02-20）を使っています。<br />
+      <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-v3_0.html" rel="noopener">国土数値情報ダウンロードサイト（鉄道）</a>
+    </dd>
+    <dt>廃線と廃駅</dt>
+    <dd>
+      「国土数値情報（鉄道時系列データ）」（国土交通省）を加工して作成。昭和25年（1950年）以降に廃止された路線・駅と、その廃止年を使っています。このデータは非商用に限って利用できます。<br />
+      <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N05-v1_3.html" rel="noopener">国土数値情報ダウンロードサイト（鉄道時系列）</a>
+    </dd>
+    <dt>補ったデータ</dt>
+    <dd>
+      上のデータに無い航路（青函連絡船など）と、廃線データで途中までしか無い区間（湧網線、標津線、羽幌線、胆振線の一部）は、管理人が駅の位置を順につないで概略の線を描いています。実際の線路の位置とはずれています。
+    </dd>
+  </dl>
+
+  <h2>地図</h2>
+  <dl class="credits">
+    <dt>背景地図</dt>
+    <dd>
+      <a href="https://maps.gsi.go.jp/development/ichiran.html" rel="noopener">地理院タイル</a>（国土地理院）の淡色地図。色を塗り替えて表示しています。
+    </dd>
+    <dt>地図の表示</dt>
+    <dd><a href="https://leafletjs.com/" rel="noopener">Leaflet</a>（BSD 2条項ライセンス）</dd>
+  </dl>
+
+  <h2>書体</h2>
+  <p>
+    Shippori Mincho、Courier Prime、Klee One、DotGothic16（いずれも SIL Open Font License）。<a href="https://fonts.google.com/" rel="noopener">Google Fonts</a> から読み込んでいます。
+  </p>
+
+  <h2>作家の旅</h2>
+  <p>作家の旅は、本に書かれた経路（事実）だけを地図にしています。本文は載せていません。</p>
+  {authorTrips.length > 0 && (
+    <ul class="plain">
+      {authorTrips.map((t) => {
+        const tr = travelers.get(t.entry.traveler)!;
+        return (
+          <li>
+            <a href={tripUrl(t.entry.id)}>{t.entry.title}</a>
+            <span class="sub">　<a href={travelerUrl(tr.id)}>{tr.name}</a>{t.entry.source && `　出典：${t.entry.source.book}`}</span>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+  <p class="sub">経路をどう確かめたか（本から直接か、紹介記事などからの推定を含むか）は、それぞれの旅のページの先頭に書いています。</p>
+
+  <h2>データの限界</h2>
+  <ul>
+    <li><b>開業年がありません。</b>古い旅の地図にも、その後に開業した線（たとえば1978年の旅に北陸新幹線、瀬戸大橋線、青函トンネル）が出てしまいます。</li>
+    <li><b>2020年以降の廃止は、一部だけ直しています。</b>日高線（鵡川〜様似）と留萌線は、廃止の年を補っています。ほかにも、廃止されたのに現役として描かれている線があるかもしれません。</li>
+    <li><b>区間だけの廃止が抜けていることがあります。</b>たとえば江差線（木古内〜江差）は、線がありません。</li>
+    <li><b>駅の名前は、データの時点のものです。</b>昔の旅でも、いまの駅名・路線名で出ることがあります。</li>
+    <li><b>同じ駅のまとめ方。</b>路線ごとに分かれている駅のデータを、名前と位置（500m以内）で1つの駅にまとめています。まとめ方が正しくない駅があるかもしれません。</li>
+  </ul>
+  <p class="sub">間違いに気づいたら、お知らせいただけると助かります。</p>
+</Base>
+
+<style>
+  .credits { display: grid; grid-template-columns: 8em 1fr; gap: 10px 20px; margin: 0; }
+  .credits dt { font-weight: 600; letter-spacing: 0.1em; }
+  .credits dd { margin: 0; }
+  @media (max-width: 560px) {
+    .credits { grid-template-columns: 1fr; gap: 2px; }
+    .credits dd { margin-bottom: 12px; }
+  }
+</style>

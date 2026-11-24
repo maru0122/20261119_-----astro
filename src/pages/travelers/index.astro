@@ -1,0 +1,25 @@
+---
+// 旅人の一覧（作家、管理人、旅人の順）。旅のある旅人だけを出す
+import Base from '../../layouts/Base.astro';
+import { getResolvedTrips } from '../../lib/trip-data';
+import { getTravelers } from '../../lib/trips';
+import { travelerUrl } from '../../lib/urls';
+
+const withTrips = new Set((await getResolvedTrips()).map((t) => t.entry.traveler));
+const ORDER = { author: 0, me: 1, user: 2 } as const;
+const KIND = { author: '作家', me: '管理人', user: '旅人' } as const;
+const travelers = [...(await getTravelers()).values()]
+  .filter((t) => withTrips.has(t.id))
+  .sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.name.localeCompare(b.name, 'ja'));
+---
+<Base title="旅人" description="このサイトに旅を載せている旅人の一覧。">
+  <h1>旅人</h1>
+  <ul class="plain">
+    {travelers.map((t) => (
+      <li>
+        <a href={travelerUrl(t.id)}><b>{t.name}</b></a><span class="sub">　{KIND[t.kind]}</span>
+        {t.description && <div class="sub">{t.description}</div>}
+      </li>
+    ))}
+  </ul>
+</Base>

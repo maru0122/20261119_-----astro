@@ -2,12 +2,17 @@
 // 通常のページの枠: 生成りの紙の地、明朝の本文。日付印のインク（InkDefs）を1回だけ置く。
 import '../styles/tokens.css';
 import InkDefs from '../components/InkDefs.astro';
-import { topUrl, tripsUrl } from '../lib/urls';
+import { topUrl, tripsUrl, withBase } from '../lib/urls';
+import { SITE } from '../lib/site';
 
 interface Props {
+  /** ページの題。トップはサイト名だけ */
   title: string;
+  /** 検索結果や SNS に出す説明。省略時はサイトのひとこと */
+  description?: string;
 }
-const { title } = Astro.props;
+const { title, description = SITE.tagline } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
 ---
 <!DOCTYPE html>
 <html lang="ja">
@@ -17,7 +22,16 @@ const { title } = Astro.props;
   <!-- 紙の色で見せるサイトなので、ダークモード（ブラウザの自動変換、Dark Reader）を効かせない -->
   <meta name="color-scheme" content="only light" />
   <meta name="darkreader-lock" />
-  <title>{title === '鉄道旅マップ' ? title : `${title} | 鉄道旅マップ`}</title>
+  <title>{title === SITE.name ? title : `${title} | ${SITE.name}`}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  <link rel="alternate" type="application/atom+xml" title={`${SITE.name} 更新履歴`} href={withBase('updates.xml')} />
+  <meta property="og:site_name" content={SITE.name} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:type" content={Astro.url.pathname === topUrl() ? 'website' : 'article'} />
+  <meta property="og:locale" content="ja_JP" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;800&family=Courier+Prime:wght@700&family=Klee+One:wght@400;600&family=DotGothic16&display=swap" />
@@ -25,14 +39,25 @@ const { title } = Astro.props;
 <body>
   <InkDefs />
   <header class="site">
-    <a class="site-name" href={topUrl()}>鉄道旅マップ</a>
-    <nav aria-label="サイト内"><a href={tripsUrl()}>旅</a></nav>
+    <a class="site-name" href={topUrl()}>{SITE.name}</a>
+    <nav aria-label="サイト内">
+      <a href={tripsUrl()}>旅</a>
+      <a href={withBase('travelers/')}>旅人</a>
+      <a href={withBase('about/')}>このサイトについて</a>
+    </nav>
   </header>
   <main>
     <slot />
   </main>
   <footer class="site">
-    出典：国土数値情報（鉄道データ）（国土交通省）、地理院タイル（国土地理院）
+    <nav aria-label="サイトの案内">
+      <a href={withBase('about/')}>このサイトについて</a>
+      <a href={withBase('updates/')}>更新履歴</a>
+      <a href={withBase('credits/')}>データと出典</a>
+      <a href={withBase('privacy/')}>個人情報の扱い</a>
+      {SITE.feedbackUrl && <a href={SITE.feedbackUrl} rel="noopener">お便り箱</a>}
+    </nav>
+    <p>出典：国土数値情報（鉄道データ）（国土交通省）、地理院タイル（国土地理院）ほか。詳しくは「データと出典」へ。</p>
   </footer>
 </body>
 </html>
@@ -47,6 +72,8 @@ const { title } = Astro.props;
   header.site nav a { margin-right: 14px; letter-spacing: 0.2em; }
   main { max-width: 1000px; margin: 0 auto; padding: 28px 16px 56px; }
   footer.site { padding: 18px 16px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--text-sub); text-align: center; }
+  footer.site nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 13px; letter-spacing: 0.1em; }
+  footer.site p { margin: 10px 0 0; }
   h1 { font-size: 30px; font-weight: 800; letter-spacing: 0.12em; margin: 0 0 6px; line-height: 1.4; }
   h2 { font-size: 20px; font-weight: 600; letter-spacing: 0.2em; margin: 40px 0 14px; }
   h3 { font-size: 17px; font-weight: 600; letter-spacing: 0.1em; }

@@ -7,22 +7,24 @@ import updates from '../data/updates.json';
 import { getResolvedTrips } from '../lib/trip-data';
 import { allGeoUrl, tripUrl, tripsUrl, withBase } from '../lib/urls';
 import { fmtDate, fmtPeriod } from '../lib/format';
+import { SITE } from '../lib/site';
 
 const recent = (await getResolvedTrips())
   .slice()
   .sort((a, b) => (b.period?.start || '').localeCompare(a.period?.start || ''))
   .slice(0, 5);
 ---
-<Base title="鉄道旅マップ">
-  <h1>鉄道旅マップ</h1>
-  <p class="sub">駅ノートのある、時刻表の余白。</p>
+<Base title={SITE.name}>
+  <h1>{SITE.name}</h1>
+  <p class="sub">{SITE.tagline}</p>
 
   <MapView geoUrl={allGeoUrl()} height="60vh" />
 
   <h2>更新履歴</h2>
   <ul class="plain">
-    {updates.map((u) => <li><span class="date">{fmtDate(u.date)}</span>{u.text}</li>)}
+    {updates.slice(0, 5).map((u) => <li><span class="date">{fmtDate(u.date)}</span>{u.text}</li>)}
   </ul>
+  <p><a href={withBase('updates/')}>更新履歴をすべて見る</a></p>
 
   <h2>最近の旅</h2>
   <ul class="plain">

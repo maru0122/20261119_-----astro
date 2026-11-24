@@ -2,6 +2,7 @@
 import type { APIRoute } from 'astro';
 import { getResolvedTrips, tripYear, type ResolvedTrip } from '../../../lib/trip-data';
 import { liveUrl } from '../../../lib/trips';
+import { SHOW_DRAFTS } from '../../../lib/site';
 
 export async function getStaticPaths() {
   return (await getResolvedTrips()).map((trip) => ({ params: { id: trip.entry.id }, props: { trip } }));
@@ -15,7 +16,7 @@ export const GET: APIRoute = ({ props }) => {
     traveler: trip.entry.traveler,
     period: trip.period,
     year: tripYear(trip),
-    live: liveUrl(trip.entry),
+    live: SHOW_DRAFTS ? liveUrl(trip.entry) : undefined, // ライブ表示は自分用
     warnings: trip.warnings,
     routes: trip.routes,
   };

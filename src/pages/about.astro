@@ -1,0 +1,88 @@
+---
+// このサイトについて: コンセプト、3つの原則、見方、作者
+import Base from '../layouts/Base.astro';
+import DateStamp from '../components/DateStamp.astro';
+import { SITE } from '../lib/site';
+import { withBase } from '../lib/urls';
+---
+<Base title="このサイトについて" description={`${SITE.name}について。作家の旅路と自分の旅路を同じ地図に載せ、同じ駅を時代の違う人が通ったことを見せるサイトです。`}>
+  <h1>このサイトについて</h1>
+  <p class="sub">{SITE.tagline}</p>
+
+  <p>
+    静かな鉄道旅を、静かに載せていくサイトです。宮脇俊三のような作家の旅路と、管理人自身の旅路を、同じ地図に描いています。
+  </p>
+  <p>
+    同じ駅を、時代の違う人が通っていることがあります。1978年に作家が乗り換えた駅を、何十年か後に誰かが通り過ぎている。駅のページでは、そうした重なりを日付印で並べて見せます。
+  </p>
+
+  <h2>三つの約束</h2>
+  <dl class="rules">
+    <dt>急かさない</dt>
+    <dd>通知は出しません。</dd>
+    <dt>数えない</dt>
+    <dd>いいね、フォロワー数、ランキング、完乗率は置きません。</dd>
+    <dt>すれ違う</dt>
+    <dd>時間差のある重なりを、そっと見せます。</dd>
+  </dl>
+
+  <h2>見方</h2>
+
+  <h3>日付印</h3>
+  <div class="stamp-row">
+    <DateStamp station="熊本" date="1978-12-20" traveler="宮脇俊三" />
+    <div>
+      <p>駅のページの「この駅を通った旅人」に並ぶ丸印です。上に駅名、真ん中に日付、下に旅人の名前が入ります。</p>
+      <p>日付は元号の頭文字をつけて書いています（S53. = 昭和53年、H6. = 平成6年、R6. = 令和6年）。並べたときに時代の差が見えるようにするためです。日付の分からない旅は、年だけを入れています。</p>
+      <p>印の横には、その駅との関わり方（乗車・下車・乗換・通過・泊）を添えています。</p>
+    </div>
+  </div>
+
+  <h3>地図の線</h3>
+  <ul class="legend">
+    <li><span class="swatch trip"></span>色鉛筆のような半透明の太線が、旅の道のりです。旅ごと、または日ごとに色を変えています。</li>
+    <li><span class="swatch jr"></span>濃い太線は JR、<span class="swatch private"></span>細線は私鉄、<span class="swatch shinkansen"></span>紺の線は新幹線です。</li>
+    <li><span class="swatch abolished"></span>薄いグレーの点線は、廃止された路線です。白い丸は駅、薄い色の丸は廃駅です。</li>
+    <li>白い札は区間の起点・終点の駅、手書き文字の付箋は区間のコメントです。</li>
+  </ul>
+
+  <h3>旅のページの背景</h3>
+  <p>
+    旅のページの地図は、背景の路線をその旅の年に合わせています。旅より前に廃止された線は出さず、旅の後に廃止された線は、当時は走っていたので実線で描いています。ただし、元のデータに開業年が無いため、旅の後に開業した線（たとえば1978年の旅に北陸新幹線）も出てしまいます。
+  </p>
+
+  <h3>作家の旅について</h3>
+  <p>
+    作家の旅は、本に書かれた経路（どの駅からどの駅へ、どの路線で）だけを地図にしています。本文は載せていません。経路が本から確かめきれていない旅は、旅のページの先頭にそのことと根拠を書いています。
+  </p>
+
+  <h2>作っている人</h2>
+  {/* TODO（公開前）：管理人の紹介を書く。旅の好み、青春18きっぷの思い出など、一言でよい */}
+  <p>鉄道の旅が好きな管理人が、ひとりで作っています。</p>
+  <p>
+    データの出典は<a href={withBase('credits/')}>データと出典</a>、個人情報の扱いは<a href={withBase('privacy/')}>個人情報の扱い</a>にまとめています。
+    {SITE.feedbackUrl && <>感想や間違いのご指摘は、<a href={SITE.feedbackUrl} rel="noopener">お便り箱</a>へどうぞ。返事は出せないこともありますが、全部読んでいます。</>}
+  </p>
+</Base>
+
+<style>
+  .rules { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0; }
+  .rules dt { font-weight: 800; letter-spacing: 0.2em; }
+  .rules dd { margin: 0; }
+  .stamp-row { display: flex; gap: 24px; align-items: flex-start; }
+  .stamp-row > :first-child { flex: none; width: 140px; }
+  .stamp-row p { margin: 0 0 10px; }
+  .legend { padding-left: 0; list-style: none; }
+  .legend li { margin: 8px 0; }
+  .swatch { display: inline-block; width: 36px; height: 0; vertical-align: middle; margin-right: 8px; border-top: 3px solid var(--text); }
+  .swatch.trip { border-top: 8px solid rgba(192, 57, 43, 0.55); border-radius: 4px; }
+  .swatch.jr { border-top-width: 4px; }
+  .swatch.private { border-top-width: 1.5px; margin-left: 8px; }
+  .swatch.shinkansen { border-top: 4px solid #1F3550; margin-left: 8px; }
+  .swatch.abolished { border-top: 2px dotted #9A948A; }
+  @media (max-width: 560px) {
+    .rules { grid-template-columns: 1fr; gap: 2px; }
+    .rules dd { margin-bottom: 10px; }
+    .stamp-row { flex-direction: column; }
+  }
+</style>

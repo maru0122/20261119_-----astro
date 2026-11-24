@@ -5,6 +5,7 @@ import Base from '../../layouts/Base.astro';
 import MapView from '../../components/MapView.astro';
 import { getResolvedTrips, getStations, normDate, tripYear, type ResolvedTrip } from '../../lib/trip-data';
 import { getTravelers, liveUrl } from '../../lib/trips';
+import { SHOW_DRAFTS } from '../../lib/site';
 import { stationUrl, travelerUrl, tripGeoUrl } from '../../lib/urls';
 import { fmtDate, fmtKm, fmtPeriod, kanjiNum } from '../../lib/format';
 
@@ -64,7 +65,8 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
   </div>
   {Body && <div class="diary"><Body /></div>}
 
-  <MapView geoUrl={tripGeoUrl(entry.id)} liveUrl={liveUrl(entry)} />
+  {/* ライブ表示（/legacy/）は自分用。公開するビルドではリンクを出さない */}
+  <MapView geoUrl={tripGeoUrl(entry.id)} liveUrl={SHOW_DRAFTS ? liveUrl(entry) : undefined} />
   {year && <p class="sub note">背景の路線は {year}年 に合わせています（それより前に廃止された線は出していません）。開業年のデータが無いため、その後に開業した線も出ています。</p>}
 
   {trip.warnings.length > 0 && <ul class="warn">{trip.warnings.map((w) => <li>{w}</li>)}</ul>}

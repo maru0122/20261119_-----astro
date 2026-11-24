@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getCollection } from 'astro:content';
 import { withBase } from './urls';
+import { SHOW_DRAFTS } from './site';
 
 export interface TripEntry {
   id: string;
@@ -20,21 +21,23 @@ export interface TripEntry {
 const CSV_DIR = path.resolve('public/csv');
 export const isUrl = (s: string) => /^https?:\/\//i.test(s);
 
-/** src/content/trips/*.md と、Markdown が無い public/csv/*.csv（traveler は me） */
+/** src/content/trips/*.md と、Markdown が無い public/csv/*.csv（traveler は me）。
+ *  下書き（Markdown の draft: true、ファイル名が「_」で始まる CSV）は、npm run dev のときだけ含める */
 export async function getTripEntries(): Promise<TripEntry[]> {
-  const entries: TripEntry[] = (await getCollection('trips')).map((e) => ({
+  const all: Array<TripEntry & { draft: boolean }> = (await getCollection('trips')).map((e) => ({
     ...e.data,
     id: e.id,
     traveler: e.data.traveler.id,
+    draft: !!e.data.draft,
   }));
-  const used = new Set(entries.filter((t) => !isUrl(t.csv)).map((t) => t.csv));
+  const used = new Set(all.filter((t) => !isUrl(t.csv)).map((t) => t.csv));
   const files = fs.existsSync(CSV_DIR) ? fs.readdirSync(CSV_DIR).filter((f) => /\.csv$/i.test(f)).sort() : [];
   for (const f of files) {
     if (used.has(f)) continue;
     const name = f.replace(/\.csv$/i, '');
-    entries.push({ id: name, title: name, traveler: 'me', csv: f });
+    all.push({ id: name, title: name, traveler: 'me', csv: f, draft: name.startsWith('_') });
   }
-  return entries;
+  return all.filter((t) => SHOW_DRAFTS || !t.draft).map(({ draft, ...t }) => t);
 }
 
 /** ブラウザから取得する CSV の URL（ライブ表示用） */

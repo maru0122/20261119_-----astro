@@ -1,0 +1,13 @@
+---
+// 見つからないページ（静的出力では dist/404.html になる）
+import Base from '../layouts/Base.astro';
+import { topUrl, tripsUrl } from '../lib/urls';
+---
+<Base title="ページが見つかりません">
+  <h1>この駅には止まりません</h1>
+  <p>お探しのページは見つかりませんでした。URL が変わったか、なくなったのかもしれません。</p>
+  <ul>
+    <li><a href={topUrl()}>トップへ戻る</a></li>
+    <li><a href={tripsUrl()}>旅の一覧を見る</a></li>
+  </ul>
+</Base>

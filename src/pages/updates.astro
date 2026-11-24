@@ -1,0 +1,18 @@
+---
+// 更新履歴（全件）。トップには最近の分だけ出す。書くのは src/data/updates.json（新しい順）
+import Base from '../layouts/Base.astro';
+import updates from '../data/updates.json';
+import { fmtDate } from '../lib/format';
+import { withBase } from '../lib/urls';
+---
+<Base title="更新履歴" description="サイトの更新履歴。">
+  <h1>更新履歴</h1>
+  <ul class="plain">
+    {updates.map((u) => <li><span class="date">{fmtDate(u.date)}</span>{u.text}</li>)}
+  </ul>
+  <p class="sub"><a href={withBase('updates.xml')}>更新履歴のフィード（Atom）</a></p>
+</Base>
+
+<style>
+  .date { display: inline-block; min-width: 9em; color: var(--text-sub); }
+</style>
