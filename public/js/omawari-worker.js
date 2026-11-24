@@ -11,7 +11,7 @@
 (function (root) {
   'use strict';
 
-  var DEFAULTS = { k: 5, timeLimitMs: 10000, overlap: 0.9, progressMs: 250 };
+  var DEFAULTS = { k: 5, timeLimitMs: 20000, overlap: 0.9, progressMs: 250 };
 
   // ---- 準備：除外路線を外し、起点・終点が途中の駅なら辺を切る ----
 
