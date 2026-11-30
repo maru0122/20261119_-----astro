@@ -45,6 +45,9 @@
   white-space: normal !important; width: max-content; max-width: 220px; box-shadow: 0 2px 6px rgba(80,60,20,.18) !important;
 }
 .map-wrap .route-comment.leaflet-tooltip-top::before { border-top-color: #c9b98f !important; }
+.map-wrap .route-comment-popup { font-family: var(--font-hand); font-size: 14px; max-width: 240px; }
+/* 重なって隠した駅名・コメント（public/js/trip-map.js の declutter）。印をクリックすると読める */
+.map-wrap .leaflet-tooltip.label-hidden { display: none; }
 
 /* 経路パネル */
 .map-wrap #route-panel {

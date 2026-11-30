@@ -182,8 +182,37 @@
     }
     map.on('zoomend', renderOverlay);
 
+    // ---------- 駅名・コメントの重なりを避ける ----------
+    // 画面上で重なるものは、優先度の高い順（日ごとの最初と最後の駅 → ほかの駅 → コメント）に残し、残りを隠す。
+    // ズームが変わるたび、経路の表示を切り替えるたびに選び直す。
+    const labelItems = []; // { tip: L.Tooltip, prio, order }
+    const sameAt = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) < 1e-4 && Math.abs(a[1] - b[1]) < 1e-4;
+    const GAP = 2; // ラベルどうしの最小のすき間（px）
+    let declutterQueued = false;
+    function declutter() {
+        if (declutterQueued) return;
+        declutterQueued = true;
+        requestAnimationFrame(() => {
+            declutterQueued = false;
+            const live = labelItems.filter(it => it.tip._map && it.tip.getElement());
+            live.forEach(it => it.tip.getElement().classList.remove('label-hidden'));
+            const rects = live.map(it => it.tip.getElement().getBoundingClientRect()); // まとめて測る
+            const order = live.map((it, i) => i).sort((a, b) => live[a].prio - live[b].prio || live[a].order - live[b].order);
+            const kept = [];
+            for (const i of order) {
+                const r = rects[i];
+                const hit = kept.some(k => r.left < k.right + GAP && r.right + GAP > k.left && r.top < k.bottom + GAP && r.bottom + GAP > k.top);
+                if (hit) live[i].tip.getElement().classList.add('label-hidden');
+                else kept.push(r);
+            }
+        });
+    }
+    map.on('zoomend', declutter);
+
     function buildRoute(r) {
         const layer = L.featureGroup(), segs = [];
+        const allPts = r.legs.flatMap(l => l.parts.flat());
+        const firstAt = allPts[0], lastAt = allPts[allPts.length - 1];
         for (const leg of r.legs) {
             const users = [leg.user1, leg.user2].filter(Boolean).join(' / ');
             for (const pts of leg.parts) {
@@ -196,11 +225,19 @@
             for (const lb of leg.labels) { // 起点・終点の駅名を大きく表示
                 const m = L.circleMarker(lb.at, { pane: 'stationPane', renderer: stationRenderer, radius: 6, fillColor: '#fff', fillOpacity: 1, color: '#2A2622', weight: 2 });
                 m.bindTooltip(esc(lb.name), { permanent: true, direction: 'top', offset: [0, -8], className: 'route-station-label' });
+                m.bindPopup(`<b>${esc(lb.name)}</b>`); // 駅名が重なりで隠れたときは、丸をクリックして読む
                 layer.addLayer(m);
+                // 日ごとの最初と最後の駅名を優先して残す
+                const edge = sameAt(lb.at, firstAt) || sameAt(lb.at, lastAt);
+                labelItems.push({ tip: m.getTooltip(), prio: edge ? 0 : 1, order: labelItems.length });
             }
-            if (leg.commentAt) { // コメントを吹き出しで表示（区間の中間地点）
-                layer.addLayer(L.tooltip({ permanent: true, direction: 'top', offset: [0, -6], className: 'route-comment', opacity: 1 })
-                    .setLatLng(leg.commentAt).setContent(esc(leg.comment).replace(/\n/g, '<br>')));
+            if (leg.commentAt) { // コメントを付箋で表示（区間の中間地点）。重なって隠れたときは、小さな印をクリックして読む
+                const html = esc(leg.comment).replace(/\n/g, '<br>');
+                const m = L.circleMarker(leg.commentAt, { pane: 'stationPane', renderer: stationRenderer, radius: 4, fillColor: '#f3ead2', fillOpacity: 1, color: '#a08a55', weight: 1.5 });
+                m.bindTooltip(html, { permanent: true, direction: 'top', offset: [0, -6], className: 'route-comment', opacity: 1 });
+                m.bindPopup(`<div class="route-comment-popup">${html}</div>`);
+                layer.addLayer(m);
+                labelItems.push({ tip: m.getTooltip(), prio: 2, order: labelItems.length });
             }
         }
         return { name: r.name, color: r.color, total: r.total, layer, segs, on: true };
@@ -219,7 +256,7 @@
             const row = document.createElement('div'); row.className = 'rt';
             row.innerHTML = `<input type="checkbox" checked><span class="sw" style="background:${esc(r.color)}"></span><a>${esc(r.name)}</a><span class="km">${fmtKm(r.total)}</span>`;
             const cb = row.querySelector('input');
-            cb.onchange = () => { r.on = cb.checked; cb.checked ? routeGroup.addLayer(r.layer) : routeGroup.removeLayer(r.layer); updateTotal(); updateOverlay(routes); };
+            cb.onchange = () => { r.on = cb.checked; cb.checked ? routeGroup.addLayer(r.layer) : routeGroup.removeLayer(r.layer); updateTotal(); updateOverlay(routes); declutter(); };
             row.querySelector('a').onclick = () => { const b = r.layer.getBounds(); if (b.isValid()) map.fitBounds(b, { padding: [40, 40] }); };
             panel.appendChild(row);
         });
@@ -252,6 +289,7 @@
             const all = L.featureGroup(routes.map(r => r.layer)).getBounds();
             if (all.isValid()) map.fitBounds(all, { padding: [40, 40] });
         }
+        declutter();
         initBase(); // 表示範囲が決まってから背景を読む
     }
 
