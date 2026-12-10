@@ -33,6 +33,8 @@ export interface RouteRecord {
   dep: string;
   arr: string;
   invalid: string;
+  /** 写真（photo1〜photo5 列のファイル名か URL と、caption1〜caption5 列の説明。写真が空の組は除く）。経路の計算には使わない */
+  photos: Array<{ src: string; caption: string }>;
 }
 
 // ---------- CSV ----------
@@ -51,6 +53,17 @@ const HEADER_ALIAS: Record<string, string[]> = {
   // 「出発」「到着」は from/to の別名なので、時刻は「発車時刻」「到着時刻」などで書く
   dep: ['dep', 'depart', 'departure', '発車時刻', '発時刻', '出発時刻', '発車'],
   arr: ['arr', 'arrive', 'arrival', '到着時刻', '着時刻'],
+  // 写真（routes.js では読まない。経路・距離には関係しない）
+  photo1: ['photo1', '写真1'],
+  photo2: ['photo2', '写真2'],
+  photo3: ['photo3', '写真3'],
+  photo4: ['photo4', '写真4'],
+  photo5: ['photo5', '写真5'],
+  caption1: ['caption1', '説明1', '写真1の説明'],
+  caption2: ['caption2', '説明2', '写真2の説明'],
+  caption3: ['caption3', '説明3', '写真3の説明'],
+  caption4: ['caption4', '説明4', '写真4の説明'],
+  caption5: ['caption5', '説明5', '写真5の説明'],
 };
 
 export const normStation = (s: string) =>
@@ -87,6 +100,7 @@ export function rowsToRecords(rows: string[][]): RouteRecord[] {
     return {
       rowNo: i + 2, route: g('route'), line: g('line'), company: g('company'), from: g('from'), to: g('to'),
       color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), dep: g('dep'), arr: g('arr'), invalid: g('invalid'),
+      photos: [1, 2, 3, 4, 5].map((n) => ({ src: g(`photo${n}`), caption: g(`caption${n}`) })).filter((p) => p.src),
     };
   }).filter((r) => r.invalid !== '1' && (r.line || (r.from && r.to)));
 }

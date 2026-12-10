@@ -14,6 +14,12 @@
 - src/lib/route-resolver.ts は routes.js からロジックを変えずに移したもの。結果（経路・距離）が変わる修正は、両方を直すか routes.js を廃止してから行う。
 - 旅のページの出力が変わる変更をしたら、変更前後の `npm run build` の dist を比べて、意図しないページが変わっていないことを確かめる。
 
+## 旅の写真
+- シートの photo1〜photo5 列にファイル名か URL を、caption1〜caption5 列に説明を書くと、旅のページの「道のり」の区間に出る（src/lib/photos.ts）。
+- 元の写真は photos-inbox/<旅のid>/ に置く（.gitignore。位置情報つきなのでコミットしない）。`node scripts/photos.ts <旅のid>` で public/photos/<旅のid>/ に縮小版（長辺640px と 320px、メタデータなし）を作り、そちらをコミットする。
+- URL の写真はビルド時に取りに行かない。Google ドライブの共有リンクは縮小画像の URL に書き換える。
+- 駅スタンプは「写真の1枚」として扱う。スタンプだけを集めた一覧や図鑑は作らない（PROJECT_PLAN.md 6章）。
+
 ## 東京近郊区間 大廻りルート検索（/omawari/）
 - 計画と確認方法は OMAWARI_PLAN.md。ファイルは src/pages/omawari/、src/lib/omawari/、public/js/omawari*.js、public/css/omawari.css、data/omawari/。
 - 近郊区間の範囲（data/omawari/kinko-tokyo.json）は JR東日本の公式の案内から書き写し、出典と確認日を書く。記憶で書かない。

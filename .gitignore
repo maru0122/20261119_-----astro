@@ -6,3 +6,6 @@ dist/
 src/data/stations.json
 src/data/lines.geojson
 src/data/station-members.json
+
+# 写真の元（位置情報つき。scripts/photos.ts で縮めたものだけを public/photos/ に置く）
+photos-inbox/

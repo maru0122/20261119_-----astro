@@ -6,7 +6,8 @@ import MapView from '../../components/MapView.astro';
 import { getResolvedTrips, getStations, normDate, tripYear, type ResolvedTrip } from '../../lib/trip-data';
 import { getTravelers, liveUrl } from '../../lib/trips';
 import { SHOW_DRAFTS } from '../../lib/site';
-import { stationUrl, travelerUrl, tripGeoUrl } from '../../lib/urls';
+import { stationUrl, travelerUrl, tripGeoUrl, withBase } from '../../lib/urls';
+import type { TripPhoto } from '../../lib/trip-data';
 import { fmtDate, fmtKm, fmtPeriod, kanjiNum } from '../../lib/format';
 
 export async function getStaticPaths() {
@@ -38,6 +39,9 @@ for (const it of legs) {
 const isEnds = (l: LegItem['leg']) => l.parts.length === 1 && !!(l.from || l.to);
 const firstName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[0]) : l.from || l.line);
 const lastName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[l.stations.length - 1]) : l.to || l.line);
+
+// 写真（区間ごと）。手元の写真は public/photos/ からの相対パス、URL の写真はそのまま
+const photoSrc = (ph: TripPhoto, p: string) => (ph.external ? p : withBase(p.split('/').map(encodeURIComponent).join('/')));
 
 // 見出しの「起点 ▶ 終点」と経由
 const dated = days.some((d) => d.date);
@@ -94,6 +98,21 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
                 <span class="km">{fmtKm(leg.length)}</span>
               </div>
               {leg.comment && <p class="comment">{leg.comment}</p>}
+              {trip.photos[leg.rowNo] && (
+                <ul class="photos">
+                  {trip.photos[leg.rowNo].map((ph) => (
+                    <li>
+                      <figure>
+                        <a class="ph" href={photoSrc(ph, ph.full)} data-caption={ph.caption} data-external={ph.external ? '1' : undefined}>
+                          <img src={photoSrc(ph, ph.thumb)} alt={ph.caption || `${leg.from}〜${leg.to}の写真`} loading="lazy" decoding="async"
+                            referrerpolicy={ph.external ? 'no-referrer' : undefined} onerror="this.closest('li').hidden = true" />
+                        </a>
+                        {ph.caption && <figcaption>{ph.caption}</figcaption>}
+                      </figure>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {mid.length > 0 && (
                 <details>
                   <summary>途中の駅（{mid.length}）</summary>
@@ -106,7 +125,33 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
       </ol>
     </section>
   ))}
+
+  {Object.keys(trip.photos).length > 0 && (
+    <dialog class="photo-view" id="photo-view" aria-label="写真">
+      <img alt="" />
+      <p class="cap"></p>
+    </dialog>
+  )}
 </Base>
+
+<script>
+  // 小さな写真をクリックすると、大きい写真をページの上に出す（スクリプトが無ければ画像へのリンクとして開く）
+  const dlg = document.getElementById('photo-view') as HTMLDialogElement | null;
+  if (dlg) {
+    const img = dlg.querySelector('img')!, cap = dlg.querySelector('.cap')!;
+    document.querySelectorAll<HTMLAnchorElement>('a.ph').forEach((a) => {
+      a.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        img.referrerPolicy = a.dataset.external ? 'no-referrer' : '';
+        img.src = a.href;
+        img.alt = a.querySelector('img')?.alt || '';
+        cap.textContent = a.dataset.caption || '';
+        dlg.showModal();
+      });
+    });
+    dlg.addEventListener('click', () => dlg.close()); // どこを押しても閉じる
+  }
+</script>
 
 <style>
   .head { margin: 8px 0 18px; }
@@ -133,8 +178,20 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
   details { margin: 4px 0 0 7em; font-size: 14px; color: var(--text-sub); }
   summary { cursor: pointer; }
   .stations { margin: 4px 0; line-height: 2; }
+  /* 写真（白い縁のプリント風。高さをそろえ、横に並べる。はみ出たら横にスクロール） */
+  .photos { list-style: none; display: flex; gap: 14px; margin: 8px 0 2px 7em; padding: 2px 2px 8px; overflow-x: auto; }
+  .legs .photos li { padding: 0; border: none; flex: none; }
+  .photos figure { margin: 0; width: min-content; }
+  .ph { display: block; background: #fff; padding: 5px; box-shadow: 0 1px 3px rgba(60, 45, 20, 0.3); }
+  .ph img { display: block; height: 104px; width: auto; max-width: 190px; min-width: 60px; object-fit: cover; background: var(--desk); }
+  .photos figcaption { min-width: 100%; margin-top: 4px; font-family: var(--font-hand); font-size: 13px; line-height: 1.5; color: var(--text-sub); }
+  .photo-view { padding: 10px; border: none; background: #fff; max-width: 94vw; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); cursor: zoom-out; }
+  .photo-view::backdrop { background: rgba(30, 25, 20, 0.7); }
+  .photo-view img { display: block; max-width: calc(94vw - 20px); max-height: 82vh; }
+  .photo-view .cap { margin: 6px 2px 0; font-family: var(--font-hand); font-size: 15px; }
+  .photo-view .cap:empty { display: none; }
   @media (max-width: 640px) {
-    .comment, details { margin-left: 0; }
+    .comment, details, .photos { margin-left: 0; }
     .km { margin-left: 0; }
   }
 </style>

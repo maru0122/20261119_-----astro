@@ -8,6 +8,7 @@ import {
   type LatLng, type RailFeature, type RouteRecord, type StationPoint,
 } from './route-resolver';
 import { getTripEntries, readCsv, type TripEntry } from './trips';
+import { PHOTO_DIR, outputNames, parsePhotoCell, urlPhoto } from './photos';
 
 // ---------- 型 ----------
 export type Role = 'board' | 'alight' | 'transfer' | 'pass' | 'stay';
@@ -55,6 +56,15 @@ export interface ResolvedTrip {
   warnings: string[];
   period: { start: string; end?: string } | null;
   passes: Array<StationPass & { stationId: string }>;
+  /** 区間（CSV の行番号）ごとの写真。地図の JSON には入れない */
+  photos: Record<number, TripPhoto[]>;
+}
+/** 写真。thumb / full は、手元の写真なら public/ からの相対パス（photos/<id>/...）、URL の写真なら http(s) の URL */
+export interface TripPhoto {
+  thumb: string;
+  full: string;
+  caption: string;
+  external: boolean;
 }
 
 // 経路の色（色鉛筆）。CSV の color 列があればそちらを使う
@@ -270,7 +280,29 @@ async function resolveTrip(ctx: Ctx, entry: TripEntry): Promise<ResolvedTrip> {
   const passes = computePasses(ctx, entry, routes);
   const dates = routes.flatMap((r) => r.legs.map((l) => normDate(l.date))).filter(Boolean).sort();
   const period = entry.period ?? (dates.length ? { start: dates[0], end: dates[dates.length - 1] !== dates[0] ? dates[dates.length - 1] : undefined } : null);
-  return { entry, routes, warnings, period, passes };
+  // 写真（道のりに出る区間だけ）。手元の写真が無いときはビルドのログにだけ出す（ページの警告欄には出さない）
+  const photos: Record<number, TripPhoto[]> = {};
+  const recByRow = new Map(recs.map((r) => [r.rowNo, r]));
+  for (const leg of routes.flatMap((r) => r.legs)) {
+    const list: TripPhoto[] = [];
+    for (const cell of recByRow.get(leg.rowNo)?.photos ?? []) {
+      const p = parsePhotoCell(cell.src, cell.caption);
+      if (!p) continue;
+      if (p.kind === 'url') {
+        list.push({ ...urlPhoto(p.url), caption: p.caption, external: true });
+        continue;
+      }
+      const n = outputNames(p.file);
+      const rel = (f: string) => `${PHOTO_DIR}/${entry.id}/${f}`;
+      if (!fs.existsSync(path.resolve('public', rel(n.full))) || !fs.existsSync(path.resolve('public', rel(n.thumb)))) {
+        console.warn(`[trips] ${entry.id}: ⚠ 行${leg.rowNo}: 写真「${p.file}」がありません（node scripts/photos.ts ${entry.id} で作る）`);
+        continue;
+      }
+      list.push({ thumb: rel(n.thumb), full: rel(n.full), caption: p.caption, external: false });
+    }
+    if (list.length) photos[leg.rowNo] = list;
+  }
+  return { entry, routes, warnings, period, passes, photos };
 }
 
 // ---------- 全部の旅（ビルド中に1回だけ） ----------
