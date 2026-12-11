@@ -447,9 +447,9 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 - [ ] 感想フォームを作って `site.ts` に URL を入れる（後で）
 - [x] サイト名は「鉄道旅マップ」のままにする。
 - [ ] favicon、OGP 画像
-- [x] 公開先：`https://e-shikumi-labo.com/railway-map/`。`astro.config.mjs` に `site` と `base: '/railway-map'` を入れた。`astro preview` で、ページ・地図の JSON・JS・大廻り検索のグラフが base 付きの URL で開けることを確かめた。
+- [x] 公開先：サブドメイン `https://railway.e-shikumi-labo.com/`（2026-12-11 に、サブディレクトリ `/railway-map/` から変えた）。`astro.config.mjs` は `site: https://railway.e-shikumi-labo.com`、`base: '/'`。astrowind（Astro 6 + Tailwind）とは別の Cloudflare Pages プロジェクトにして、カウンター API（Pages Functions + KV）もそのまま動かす。
 - [x] `/sitemap.xml`（公開するページ 2,081件。`/legacy/` と 404 は入れない）、更新履歴の Atom フィード `/updates.xml`、各ページの canonical と OGP（画像以外）。
-- [ ] `robots.txt`：サブディレクトリには置けない（ドメインの直下だけが有効）。必要なら `https://e-shikumi-labo.com/robots.txt` に `Sitemap: https://e-shikumi-labo.com/railway-map/sitemap.xml` を足す。
+- [x] `robots.txt`：サブドメインの直下に置けるので、`public/robots.txt` に `Sitemap: https://railway.e-shikumi-labo.com/sitemap.xml` を書いた。
 - [ ] `/stations/`（駅の一覧）：都道府県のデータが無いので、分け方を考えてから
 - [x] `20261120` に Markdown を足し、題を「午後半休大回り旅：相模線」にした（URL は `/trips/20261120/` のまま）。
 - [ ] 自分の旅を実データで、あと1〜2件（作家の旅と重なるもの）
@@ -573,7 +573,7 @@ Step 6 で投稿が来ていることを確かめてから着手する。来な�
 ## 7. 未決定事項
 
 - ~~サイト名~~ →「鉄道旅マップ」のまま（2026-11-24）
-- ~~公開先~~ → `https://e-shikumi-labo.com/railway-map/`（2026-11-24）。ホスティングの仕組み（Cloudflare Pages か、など）と、訪問者カウンターの API（`functions/api/counter.ts` は Cloudflare Pages Functions 用）をどうするかは未定
+- ~~公開先~~ → `https://e-shikumi-labo.com/railway-map/`（2026-11-24）→ サブドメイン `https://railway.e-shikumi-labo.com/`（2026-12-11）。ホスティングの仕組み（Cloudflare Pages か、など）と、訪問者カウンターの API（`functions/api/counter.ts` は Cloudflare Pages Functions 用）をどうするかは未定
 - 廃線データ（N05）は非商用に限って使える。サイトを営利目的と見なされる形（広告、有料の機能、事業の宣伝など）で運営しないこと
 - 投稿フォームに何を使うか（Google フォームなど）
 - 駅ノートとログインの方式（Step 7 の反応を見てから）

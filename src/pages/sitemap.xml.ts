@@ -1,6 +1,5 @@
 // /sitemap.xml : 公開するページの一覧（検索エンジン向け）。/legacy/ と 404 は入れない
-// robots.txt はドメインの直下（https://e-shikumi-labo.com/robots.txt）にしか置けないので、このサイトでは出さない。
-// 検索エンジンには、robots.txt の Sitemap 行か Search Console からこの URL を知らせる。
+// 検索エンジンには、robots.txt（public/robots.txt）の Sitemap 行か Search Console からこの URL を知らせる。
 import type { APIRoute } from 'astro';
 import { getResolvedTrips, stationPageIds } from '../lib/trip-data';
 import { getTravelers } from '../lib/trips';
