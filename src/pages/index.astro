@@ -2,7 +2,6 @@
 // トップ: 更新履歴と、すべての旅を重ねた地図
 import Base from '../layouts/Base.astro';
 import MapView from '../components/MapView.astro';
-import VisitorCounter from '../components/VisitorCounter.astro';
 import updates from '../data/updates.json';
 import { getResolvedTrips } from '../lib/trip-data';
 import { allGeoUrl, tripUrl, tripsUrl, withBase } from '../lib/urls';
@@ -38,8 +37,6 @@ const recent = (await getResolvedTrips())
   <ul class="plain">
     <li><a href={withBase('omawari/')}>東京近郊区間 大廻りルート検索</a><span class="sub">　同じ駅を通らずに長く回るルートを探す</span></li>
   </ul>
-
-  <VisitorCounter />
 </Base>
 
 <style>
