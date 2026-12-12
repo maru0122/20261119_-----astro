@@ -37,27 +37,15 @@ for (const it of legs) {
   days[days.length - 1].items.push(it);
 }
 const isEnds = (l: LegItem['leg']) => l.parts.length === 1 && !!(l.from || l.to);
-const firstName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[0]) : l.from || l.line);
-const lastName = (l: LegItem['leg']) => (isEnds(l) && l.stations.length ? name(l.stations[l.stations.length - 1]) : l.to || l.line);
 
 // 写真（区間ごと）。手元の写真は public/photos/ からの相対パス、URL の写真はそのまま
 const photoSrc = (ph: TripPhoto, p: string) => (ph.external ? p : withBase(p.split('/').map(encodeURIComponent).join('/')));
 
-// 見出しの「起点 ▶ 終点」と経由
 const dated = days.some((d) => d.date);
-const lineNames = [...new Set(legs.map((x) => x.leg.line).filter(Boolean))];
-const via = lineNames.length ? `${lineNames.slice(0, 3).join('・')}${lineNames.length > 3 ? '他' : ''}経由` : '';
-const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[legs.length - 1].leg) } : null;
 ---
 <Base title={entry.title}>
   <div class="head">
     <h1>{entry.title}</h1>
-    {ends && (
-      <p class="route">
-        <span class="ends">{ends.from}<span class="arrow">▶</span>{ends.to}</span>
-        {via && <span class="via">{via}</span>}
-      </p>
-    )}
     <p class="sub">
       {traveler && <a href={travelerUrl(traveler.id)}>{traveler.name}</a>}
       {trip.period && <span>　{fmtPeriod(trip.period)}</span>}
@@ -155,10 +143,6 @@ const ends = legs.length ? { from: firstName(legs[0].leg), to: lastName(legs[leg
 
 <style>
   .head { margin: 8px 0 18px; }
-  .route { margin: 4px 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
-  .route .ends { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; }
-  .route .arrow { font-size: 14px; margin: 0 12px; color: var(--text-sub); vertical-align: 3px; }
-  .route .via { font-size: 15px; color: var(--text-sub); letter-spacing: 0.1em; }
   .note { font-size: 12px; margin-top: 6px; }
   .warn { color: var(--ink-red); font-size: 13px; }
   .diary { margin: 0 0 24px; }
