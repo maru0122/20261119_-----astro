@@ -81,6 +81,11 @@ md の本文（front matter の下）は、旅ページに文章として出る�
 - 旅ページ（`/trips/<id>/`）、駅ページ（`/stations/<駅id>/`、「この駅を通った旅人」と、年代順の日付印）、旅人ページ、全体の地図（トップ）がこの結果から作られる。
 - 期間は `period`（front matter）を優先し、無ければ CSV の `date` の最小〜最大から出す。
 
+## 4.7 旅人のスプレッドシート（2026-12-28 追加）
+- 旅人1人 = Google スプレッドシート1つ。タブ「プロフィール」（項目・値）、「旅の一覧」（id・sheet・title・start・end・ticket・description・stays・draft・book・pages）、旅ごとのタブ（経路）。作り方は `docs/sheet-template/README.md`。
+- 旅人の md に `spreadsheet`（ブラウザの URL）を書き、`npm run sync` で gviz の CSV を取り込む。公開分は `src/data/sheets/<旅人>.json`・`src/data/csv/<旅人>/<旅>.csv`（コミット）、下書きは `src/data/drafts/`（コミットしない）。
+- ビルドはキャッシュだけを読む。取得に失敗しても前のキャッシュが残る。`kind` は md だけで決める。同じ id の md があれば md を使う。シートの旅の本文は `src/content/notes/<id>.md`。
+
 ## 5. 写真
 - シートの `photoN` にファイル名か URL、`captionN` に説明を書く（1 区間 5 枚まで）。
 - ファイル名の場合：元の写真を `photos-inbox/<旅のid>/`（.gitignore。位置情報つきなのでコミットしない）に置き、`node scripts/photos.ts <旅のid>` で `public/photos/<旅のid>/` に縮小版（長辺 640px と 320px、メタデータ削除）を作ってコミットする。

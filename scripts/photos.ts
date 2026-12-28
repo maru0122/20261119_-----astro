@@ -10,16 +10,24 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { parseCSV, rowsToRecords } from '../src/lib/route-resolver.ts';
 import { FULL_SIZE, INBOX_DIR, PHOTO_DIR, THUMB_SIZE, outputNames, parsePhotoCell } from '../src/lib/photos.ts';
+import { DRAFTS_DIR, SHEETS_DIR, findCachedCsv, readCaches } from '../src/lib/sheets.ts';
 
 const TRIPS_DIR = path.resolve('src/content/trips');
 const ids = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : fs.readdirSync(TRIPS_DIR).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''));
+  : [...new Set([
+      ...fs.readdirSync(TRIPS_DIR).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')),
+      ...[SHEETS_DIR, DRAFTS_DIR].flatMap((d) => readCaches(d).flatMap((c) => c.trips.map((t) => t.id))),
+    ])];
 
-// 旅の md の csv（URL か src/data/csv/ のファイル名）を読む
+// 旅の md の csv（URL か src/data/csv/ のファイル名）を読む。md が無ければ、スプレッドシートの旅のキャッシュ（npm run sync）を読む
 async function readTripCsv(id: string): Promise<string | null> {
   const mdFile = path.join(TRIPS_DIR, `${id}.md`);
-  if (!fs.existsSync(mdFile)) { console.error(`✗ ${id}: ${mdFile} がありません`); return null; }
+  if (!fs.existsSync(mdFile)) {
+    const cached = findCachedCsv(id);
+    if (cached && fs.existsSync(cached)) return fs.readFileSync(cached, 'utf8');
+    console.error(`✗ ${id}: ${mdFile} も、スプレッドシートの旅のキャッシュもありません（npm run sync）`); return null;
+  }
   const m = fs.readFileSync(mdFile, 'utf8').match(/^csv:\s*['"]?([^'"\r\n]+?)['"]?\s*$/m);
   if (!m) { console.error(`✗ ${id}: md に csv がありません`); return null; }
   const csv = m[1];

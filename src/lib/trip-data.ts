@@ -75,11 +75,11 @@ const ALONG_M = 150; // 経路からこの距離以内の駅を「通った駅�
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 const roundPts = (pts: LatLng[]) => pts.map(([a, b]) => [r5(a), r5(b)] as LatLng);
 
-/** 時刻を 'HH:MM' にそろえる。'9:05' '0905' '9時5分' '9.05' を受け付ける。読めないものはそのまま */
+/** 時刻を 'HH:MM' にそろえる。'9:05' '0905' '9時5分' '9.05' '9:05:00'（スプレッドシートの gviz が付ける秒）を受け付ける。読めないものはそのまま */
 export function normTime(s: string): string {
   const t = String(s || '').trim().replace(/[０-９：]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
   if (!t) return '';
-  const m = t.match(/^(\d{1,2})[:：.時](\d{1,2})分?$/) || t.match(/^(\d{1,2})(\d{2})$/);
+  const m = t.match(/^(\d{1,2})[:：.時](\d{1,2})分?$/) || t.match(/^(\d{1,2}):(\d{2}):\d{2}$/) || t.match(/^(\d{1,2})(\d{2})$/);
   if (!m) return t;
   const h = Number(m[1]), mi = Number(m[2]);
   return h < 48 && mi < 60 ? `${h}:${String(mi).padStart(2, '0')}` : t;

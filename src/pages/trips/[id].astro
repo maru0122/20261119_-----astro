@@ -1,6 +1,6 @@
 ---
 // 旅のページ: 見出し（文字だけ。題、起点 ▶ 終点と経由、旅人・期間・距離）、地図（旅の年に合わせた背景）、日ごとの区間とコメント
-import { getEntry, render } from 'astro:content';
+import { getCollection, getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import MapView from '../../components/MapView.astro';
 import { chainLegs, getResolvedTrips, getStations, normDate, summarizeChain, tripYear, type ResolvedTrip } from '../../lib/trip-data';
@@ -20,7 +20,8 @@ const traveler = (await getTravelers()).get(entry.traveler);
 const travelerName = traveler?.name ?? entry.traveler;
 const stations = getStations();
 const year = tripYear(trip);
-const md = await getEntry('trips', entry.id);
+// 本文：md の旅はその md の本文、シートの旅は src/content/notes/<id>.md（あれば）
+const md = entry.origin === 'md' ? await getEntry('trips', entry.id) : entry.origin === 'sheet' ? (await getCollection('notes')).find((e) => e.id === entry.id) : undefined;
 const Body = md ? (await render(md)).Content : null;
 const name = (id: string) => stations.get(id)?.name ?? id;
 

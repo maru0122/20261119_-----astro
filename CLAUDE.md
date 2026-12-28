@@ -14,6 +14,14 @@
 - src/lib/route-resolver.ts は routes.js からロジックを変えずに移したもの。結果（経路・距離）が変わる修正は、両方を直すか routes.js を廃止してから行う。
 - 旅のページの出力が変わる変更をしたら、変更前後の `npm run build` の dist を比べて、意図しないページが変わっていないことを確かめる。
 
+## 旅人のスプレッドシート（npm run sync）
+- 旅人1人 = Google スプレッドシート1つ（タブ「プロフィール」「旅の一覧」＋旅ごとのタブ）。作り方は docs/sheet-template/README.md。
+- 旅人の md（src/content/travelers/<id>.md）に spreadsheet を書くと、`npm run sync`（scripts/sync-sheets.ts）が gviz の CSV で取り込み、src/data/sheets/<旅人>.json と src/data/csv/<旅人>/<旅>.csv に書く（コミットする）。下書きは src/data/drafts/（.gitignore）。
+- ビルドはネットに出ず、このキャッシュだけを読む（md の csv が URL の旅だけは、これまでどおりビルド時に取りに行く）。取り込みに失敗しても前のキャッシュは消さない。
+- kind（author / me / user）は md だけで決める。シートのプロフィール（name / description / sources）は md より優先する。
+- 同じ id の md の旅とシートの旅があれば md を使う。シートの旅の本文は src/content/notes/<旅のid>.md。
+- 読み取りの共通部分は src/lib/sheets.ts（スクリプトとサイトの両方が使う。Astro に頼らない）。
+
 ## 旅の CSV
 - リポジトリ内の CSV は src/data/csv/（public/ の外。公開サイトには出ない）。md の無い CSV は自動で旅になり公開される。下書きにするときは src/content/trips/ に md を作って draft: true を書く（ファイル名の「_」は下書きの印ではない）。
 - 列 via（1 / true / via）の行は、CSV の次の行と1本の列車として、旅ページの道のりで1つの区間にまとめる（境目の駅は「通過」）。地図と経路の計算は行ごとのまま。via の読み取りは route-resolver.ts と public/js/routes.js の両方にある。

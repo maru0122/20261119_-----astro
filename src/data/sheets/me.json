@@ -1,0 +1,23 @@
+{
+  "traveler": "me",
+  "spreadsheet": "https://docs.google.com/spreadsheets/d/17uDu_l2bWL6yFxuhpegUJ2z0bTcSGop17L0_wax_IYs/edit",
+  "syncedAt": "2026-12-28T13:44:32.832Z",
+  "profile": {
+    "name": "Shin",
+    "description": "このサイトの管理人。"
+  },
+  "trips": [
+    {
+      "id": "19940825",
+      "sheet": "1994夏",
+      "title": "18きっぷで日本の四隅へ！JR東西南北端の駅をたどる鉄道旅",
+      "csv": "me/19940825.csv"
+    },
+    {
+      "id": "20261120",
+      "sheet": "相模線",
+      "title": "午後半休大回り旅：相模線",
+      "csv": "me/20261120.csv"
+    }
+  ]
+}

@@ -1,12 +1,16 @@
 import { defineCollection, reference, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
-// 旅人: src/content/travelers/<id>.md
+// 旅人: src/content/travelers/<id>.md（旅人の登録簿。id と kind は管理人が決める）
+// spreadsheet があれば、npm run sync（scripts/sync-sheets.ts）がそのスプレッドシートのプロフィールと旅を取り込む。
+// プロフィール（name / description / sources）はシートの値を優先し、無い項目はここの値を使う（src/lib/trips.ts の getTravelers）。
 const travelers = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/travelers' }),
   schema: z.object({
-    name: z.string(),
+    name: z.string().optional(),
     kind: z.enum(['author', 'me', 'user']),
+    /** 旅人のスプレッドシート（ブラウザで開いたときの URL か ID）。共有は「リンクを知っている全員（閲覧者）」 */
+    spreadsheet: z.string().optional(),
     description: z.string().optional(),
     sources: z.array(z.string()).optional(),
   }),
@@ -34,4 +38,10 @@ const trips = defineCollection({
   }),
 });
 
-export const collections = { travelers, trips };
+// 旅の本文：src/content/notes/<旅のid>.md（任意）。スプレッドシートの旅にも文章を付けたいときに置く（front matter は要らない）
+const notes = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/notes' }),
+  schema: z.object({}).passthrough(),
+});
+
+export const collections = { travelers, trips, notes };
