@@ -13,13 +13,13 @@ const travelers = defineCollection({
 });
 
 // 旅: src/content/trips/<id>.md（ファイル名が id・URL になる）
-// 経路は CSV（旅1件 = CSV 1つ）。public/csv/ にあって Markdown が無い CSV も、自動で旅として扱う（src/lib/trips.ts）。
+// 経路は CSV（旅1件 = CSV 1つ）。src/data/csv/ にあって Markdown が無い CSV も、自動で旅として扱う（公開。下書きにするなら md に draft: true）（src/lib/trips.ts）。
 const trips = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/trips' }),
   schema: z.object({
     title: z.string(),
     traveler: reference('travelers'),
-    /** 公開 CSV の URL（http/https）か、public/csv/ 内のファイル名 */
+    /** 公開 CSV の URL（http/https）か、src/data/csv/ 内のファイル名 */
     csv: z.string(),
     description: z.string().optional(),
     /** 省略時は CSV の date 列から出す。'YYYY-MM-DD' または 'YYYY-MM'（ぼかし可） */

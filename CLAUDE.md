@@ -14,6 +14,10 @@
 - src/lib/route-resolver.ts は routes.js からロジックを変えずに移したもの。結果（経路・距離）が変わる修正は、両方を直すか routes.js を廃止してから行う。
 - 旅のページの出力が変わる変更をしたら、変更前後の `npm run build` の dist を比べて、意図しないページが変わっていないことを確かめる。
 
+## 旅の CSV
+- リポジトリ内の CSV は src/data/csv/（public/ の外。公開サイトには出ない）。md の無い CSV は自動で旅になり公開される。下書きにするときは src/content/trips/ に md を作って draft: true を書く（ファイル名の「_」は下書きの印ではない）。
+- 列 via（1 / true / via）の行は、CSV の次の行と1本の列車として、旅ページの道のりで1つの区間にまとめる（境目の駅は「通過」）。地図と経路の計算は行ごとのまま。via の読み取りは route-resolver.ts と public/js/routes.js の両方にある。
+
 ## 旅の写真
 - シートの photo1〜photo5 列にファイル名か URL を、caption1〜caption5 列に説明を書くと、旅のページの「道のり」の区間に出る（src/lib/photos.ts）。
 - 元の写真は photos-inbox/<旅のid>/ に置く（.gitignore。位置情報つきなのでコミットしない）。`node scripts/photos.ts <旅のid>` で public/photos/<旅のid>/ に縮小版（長辺640px と 320px、メタデータなし）を作り、そちらをコミットする。

@@ -9,7 +9,7 @@ export interface TripEntry {
   id: string;
   title: string;
   traveler: string;
-  /** 公開 CSV の URL（http/https）または public/csv/ 内のファイル名 */
+  /** 公開 CSV の URL（http/https）または src/data/csv/ 内のファイル名 */
   csv: string;
   description?: string;
   period?: { start: string; end?: string };
@@ -18,11 +18,12 @@ export interface TripEntry {
   stays?: string[];
 }
 
-const CSV_DIR = path.resolve('public/csv');
+/** リポジトリ内の CSV の置き場所。public/ の外なので、公開するビルド（dist/）には出ない */
+export const CSV_DIR = path.resolve('src/data/csv');
 export const isUrl = (s: string) => /^https?:\/\//i.test(s);
 
-/** src/content/trips/*.md と、Markdown が無い public/csv/*.csv（traveler は me）。
- *  下書き（Markdown の draft: true、ファイル名が「_」で始まる CSV）は、npm run dev のときだけ含める */
+/** src/content/trips/*.md と、Markdown が無い src/data/csv/*.csv（traveler は me、公開）。
+ *  下書きは Markdown の draft: true だけ（npm run dev のときだけ含める）。CSV のファイル名では決まらない */
 export async function getTripEntries(): Promise<TripEntry[]> {
   const all: Array<TripEntry & { draft: boolean }> = (await getCollection('trips')).map((e) => ({
     ...e.data,
@@ -35,9 +36,11 @@ export async function getTripEntries(): Promise<TripEntry[]> {
   for (const f of files) {
     if (used.has(f)) continue;
     const name = f.replace(/\.csv$/i, '');
-    all.push({ id: name, title: name, traveler: 'me', csv: f, draft: name.startsWith('_') });
+    if (name.startsWith('_')) console.warn(`[trips] ⚠ ${f}: ファイル名の先頭の「_」は、もう下書きの印ではありません（このまま公開されます）。下書きにするなら src/content/trips/ に md を作り、draft: true を書いてください`);
+    all.push({ id: name, title: name, traveler: 'me', csv: f, draft: false });
   }
-  return all.filter((t) => SHOW_DRAFTS || !t.draft).map(({ draft, ...t }) => t);
+  // 順番は id の昇順に固定する（読み込み順に左右されない。旅ごとの色がビルドごとに入れ替わらないように）
+  return all.filter((t) => SHOW_DRAFTS || !t.draft).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).map(({ draft, ...t }) => t);
 }
 
 /** ブラウザから取得する CSV の URL（ライブ表示用） */

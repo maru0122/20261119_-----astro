@@ -3,7 +3,7 @@
 import { getEntry, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import MapView from '../../components/MapView.astro';
-import { getResolvedTrips, getStations, normDate, tripYear, type ResolvedTrip } from '../../lib/trip-data';
+import { chainLegs, getResolvedTrips, getStations, normDate, summarizeChain, tripYear, type ResolvedTrip } from '../../lib/trip-data';
 import { getTravelers, liveUrl } from '../../lib/trips';
 import { SHOW_DRAFTS } from '../../lib/site';
 import { stationUrl, travelerUrl, tripGeoUrl, withBase } from '../../lib/urls';
@@ -36,7 +36,6 @@ for (const it of legs) {
   if (!days.length || days[days.length - 1].label !== label) days.push({ label, date: d, items: [] });
   days[days.length - 1].items.push(it);
 }
-const isEnds = (l: LegItem['leg']) => l.parts.length === 1 && !!(l.from || l.to);
 
 // 写真（区間ごと）。手元の写真は public/photos/ からの相対パス、URL の写真はそのまま
 const photoSrc = (ph: TripPhoto, p: string) => (ph.external ? p : withBase(p.split('/').map(encodeURIComponent).join('/')));
@@ -68,31 +67,36 @@ const dated = days.some((d) => d.date);
     <section class="day">
       <h3><span class="dn">{dated ? `${kanjiNum(di + 1)}日目` : ''}</span>{day.label}</h3>
       <ol class="legs">
-        {day.items.map(({ leg }) => {
-          const first = isEnds(leg) ? leg.stations[0] : null;
-          const last = isEnds(leg) ? leg.stations[leg.stations.length - 1] : null;
-          const mid = isEnds(leg) ? leg.stations.slice(1, -1) : leg.stations;
+        {chainLegs(day.items).map((group) => {
+          // 直通（via）でつながった行は1つの区間にまとめる。1行だけならそのまま
+          const sum = summarizeChain(group.map((g) => g.leg));
+          const lead = group[0].leg;
+          const photos = sum.rowNos.flatMap((n) => trip.photos[n] ?? []);
+          const arrowed = sum.nodes.length > 2 || !!(lead.from || lead.to);
           return (
             <li>
               <div class="leg-main">
-                <span class="line">{leg.line || '（路線の指定なし）'}</span>
+                <span class="line">{sum.line || '（路線の指定なし）'}</span>
                 <span class="ft">
-                  {first ? <a href={stationUrl(first)}>{name(first)}</a> : <span>{leg.from || '全線'}</span>}
-                  {leg.dep && <span class="time">{leg.dep}<small>発</small></span>}
-                  {(leg.from || leg.to) && <span class="arrow">▶</span>}
-                  {last ? <a href={stationUrl(last)}>{name(last)}</a> : <span>{leg.to}</span>}
-                  {leg.arr && <span class="time">{leg.arr}<small>着</small></span>}
+                  {sum.nodes.map((nd, k) => (
+                    <>
+                      {nd.id ? <a href={stationUrl(nd.id)}>{name(nd.id)}</a> : <span>{nd.text || (k === 0 ? '全線' : '')}</span>}{' '}
+                      {k === 0 && sum.dep && <><span class="time">{sum.dep}<small>発</small></span>{' '}</>}
+                      {k < sum.nodes.length - 1 && arrowed && <><span class="arrow">▶</span>{' '}</>}
+                      {k === sum.nodes.length - 1 && sum.arr && <><span class="time">{sum.arr}<small>着</small></span>{' '}</>}
+                    </>
+                  ))}
                 </span>
-                <span class="km">{fmtKm(leg.length)}</span>
+                <span class="km">{fmtKm(sum.length)}</span>
               </div>
-              {leg.comment && <p class="comment">{leg.comment}</p>}
-              {trip.photos[leg.rowNo] && (
+              {sum.comments.map((c) => <p class="comment">{c}</p>)}
+              {photos.length > 0 && (
                 <ul class="photos">
-                  {trip.photos[leg.rowNo].map((ph) => (
+                  {photos.map((ph) => (
                     <li>
                       <figure>
                         <a class="ph" href={photoSrc(ph, ph.full)} data-caption={ph.caption} data-external={ph.external ? '1' : undefined}>
-                          <img src={photoSrc(ph, ph.thumb)} alt={ph.caption || `${leg.from}〜${leg.to}の写真`} loading="lazy" decoding="async"
+                          <img src={photoSrc(ph, ph.thumb)} alt={ph.caption || `${sum.nodes[0].text}〜${sum.nodes[sum.nodes.length - 1].text}の写真`} loading="lazy" decoding="async"
                             referrerpolicy={ph.external ? 'no-referrer' : undefined} onerror="this.closest('li').hidden = true" />
                         </a>
                         {ph.caption && <figcaption>{ph.caption}</figcaption>}
@@ -101,10 +105,10 @@ const dated = days.some((d) => d.date);
                   ))}
                 </ul>
               )}
-              {mid.length > 0 && (
+              {sum.mid.length > 0 && (
                 <details>
-                  <summary>途中の駅（{mid.length}）</summary>
-                  <p class="stations">{mid.map((id, i) => <>{i > 0 && '・'}<a href={stationUrl(id)}>{name(id)}</a></>)}</p>
+                  <summary>途中の駅（{sum.mid.length}）</summary>
+                  <p class="stations">{sum.mid.map((id, i) => <>{i > 0 && '・'}<a href={stationUrl(id)}>{name(id)}</a></>)}</p>
                 </details>
               )}
             </li>

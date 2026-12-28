@@ -26,6 +26,8 @@ export interface ResolvedLeg {
   arr: string;
   user1: string;
   user2: string;
+  /** 直通：この区間は次の区間と1つながりの列車（旅ページの道のりで1つにまとめる）。地図・経路は行ごとのまま */
+  via: boolean;
   comment: string;
   color: string;
   parts: LatLng[][];
@@ -195,7 +197,10 @@ function computePasses(ctx: Ctx, entry: TripEntry, routes: ResolvedRoute[]): Arr
   const isStay = (id: string) => stays.has(normStation(ctx.stationName.get(id) || ''));
   const legs = routes.flatMap((r) => r.legs.map((leg) => ({ leg, route: r.name }))).sort((a, b) => a.leg.rowNo - b.leg.rowNo);
   let prevEnd: { id: string; idx: number } | null = null;
+  let prevVia = false; // 前の区間が直通（次の区間と1つながり）か
   for (const { leg, route } of legs) {
+    const joined = prevVia;
+    prevVia = leg.via;
     // 区間に日付が無ければ、旅の期間の年だけを入れる（駅ページで年代順に並べるため。月日は出さない）
     const base = { trip: entry.id, traveler: entry.traveler, route, date: normDate(leg.date) || (entry.period?.start ?? '').slice(0, 4), line: leg.line };
     const seq = leg.stations;
@@ -206,8 +211,8 @@ function computePasses(ctx: Ctx, entry: TripEntry, routes: ResolvedRoute[]): Arr
     }
     seq.forEach((id, j) => {
       const last = j === seq.length - 1;
-      if (j === 0 && prevEnd && prevEnd.id === id) { // 前の区間の終点と同じ駅 → 乗換（泊の指定があれば泊）
-        out[prevEnd.idx].role = isStay(id) ? 'stay' : 'transfer';
+      if (j === 0 && prevEnd && prevEnd.id === id) { // 前の区間の終点と同じ駅 → 乗換（直通なら通過。泊の指定があれば泊）
+        out[prevEnd.idx].role = isStay(id) ? 'stay' : joined ? 'pass' : 'transfer';
         return;
       }
       const role: Role = j === 0 ? 'board' : last ? (isStay(id) ? 'stay' : 'alight') : 'pass';
@@ -233,6 +238,10 @@ async function resolveTrip(ctx: Ctx, entry: TripEntry): Promise<ResolvedTrip> {
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name)!.push(rec);
   }
+  // 直通（via）は CSV の次の行とつなぐ。最後の行の via は無視する
+  const nextRow = new Map<number, number>();
+  recs.forEach((r, i) => { if (i + 1 < recs.length) nextRow.set(r.rowNo, recs[i + 1].rowNo); else if (r.via) console.warn(`[trips] ${entry.id}: ⚠ 行${r.rowNo}: 最後の行に via があります（次の行が無いので無視します）`); });
+  const resolvedRows = new Set<number>();
   const routes: ResolvedRoute[] = [];
   let ci = 0;
   for (const [name, rows] of groups) {
@@ -250,6 +259,7 @@ async function resolveTrip(ctx: Ctx, entry: TripEntry): Promise<ResolvedTrip> {
         warnings.push(`行${rec.rowNo}: ${(e as Error).message}`);
         continue;
       }
+      resolvedRows.add(rec.rowNo);
       const length = parts.reduce((s, p) => s + pathLength(p), 0);
       total += length;
       const labels: ResolvedLeg['labels'] = [];
@@ -270,12 +280,16 @@ async function resolveTrip(ctx: Ctx, entry: TripEntry): Promise<ResolvedTrip> {
       }
       legs.push({
         rowNo: rec.rowNo, line: rec.line, company: rec.company, from: rec.from, to: rec.to, date: rec.date, dep: normTime(rec.dep), arr: normTime(rec.arr),
-        user1: rec.user1, user2: rec.user2, comment: rec.comment, color: c,
+        user1: rec.user1, user2: rec.user2, via: rec.via, comment: rec.comment, color: c,
         parts: parts.map(roundPts), length, labels, commentAt,
         stations: stationsAlong(ctx, rec, parts),
       });
     }
     if (legs.length) routes.push({ name, color: color || auto, total, legs });
+  }
+  // 次の行が読めなかった（経路が解けなかった）直通は、つなぐ相手が無いので外す
+  for (const leg of routes.flatMap((r) => r.legs)) {
+    if (leg.via && !(nextRow.has(leg.rowNo) && resolvedRows.has(nextRow.get(leg.rowNo)!))) leg.via = false;
   }
   const passes = computePasses(ctx, entry, routes);
   const dates = routes.flatMap((r) => r.legs.map((l) => normDate(l.date))).filter(Boolean).sort();
@@ -303,6 +317,55 @@ async function resolveTrip(ctx: Ctx, entry: TripEntry): Promise<ResolvedTrip> {
     if (list.length) photos[leg.rowNo] = list;
   }
   return { entry, routes, warnings, period, passes, photos };
+}
+
+// ---------- 直通（via）の連結（旅ページの道のり用。地図・駅ページは行ごとのまま） ----------
+/** CSV の行の順に並べた区間を、直通（via）でつながった連続する行ごとにまとめる。via が無ければ、1行ずつの組になる */
+export function chainLegs<T extends { leg: ResolvedLeg }>(items: T[]): T[][] {
+  const out: T[][] = [];
+  let joined = false;
+  for (const it of items) {
+    if (joined && out.length) out[out.length - 1].push(it);
+    else out.push([it]);
+    joined = it.leg.via;
+  }
+  return out;
+}
+
+/** 連結した区間の表示用のまとめ。1行だけの組は、その行そのまま */
+export interface ChainSummary {
+  line: string; // 路線名（重複を除いて「・」でつなぐ）
+  dep: string; // 先頭の発車時刻
+  arr: string; // 最後の到着時刻
+  length: number; // m（合計）
+  comments: string[]; // 行ごとのコメント（空は除く）
+  rowNos: number[]; // 写真の取り出しに使う行番号
+  /** 起点 → 境目の駅 → 終点（駅の id が分かるときは id、分からなければ駅名の文字） */
+  nodes: Array<{ id: string | null; text: string }>;
+  /** 途中の駅（起点・終点・境目の駅を除く。連続する同じ駅は1回） */
+  mid: string[];
+}
+export function summarizeChain(group: ResolvedLeg[]): ChainSummary {
+  const isEnds = (l: ResolvedLeg) => l.parts.length === 1 && !!(l.from || l.to) && l.stations.length > 0;
+  const nodes: ChainSummary[nodes] = [];
+  const mid: string[] = [];
+  group.forEach((l, i) => {
+    const ends = isEnds(l);
+    if (i === 0) nodes.push({ id: ends ? l.stations[0] : null, text: l.from });
+    nodes.push({ id: ends ? l.stations[l.stations.length - 1] : null, text: l.to });
+    for (const id of ends ? l.stations.slice(1, -1) : l.stations) if (mid[mid.length - 1] !== id) mid.push(id);
+  });
+  const lines = [...new Set(group.map((l) => l.line).filter(Boolean))];
+  return {
+    line: lines.join("・"),
+    dep: group[0].dep,
+    arr: group[group.length - 1].arr,
+    length: group.reduce((s, l) => s + l.length, 0),
+    comments: group.map((l) => l.comment).filter(Boolean),
+    rowNos: group.map((l) => l.rowNo),
+    nodes,
+    mid,
+  };
 }
 
 // ---------- 全部の旅（ビルド中に1回だけ） ----------

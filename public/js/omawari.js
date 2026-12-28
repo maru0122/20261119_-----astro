@@ -296,7 +296,7 @@
         '</li>';
     }).join('') + '</ol>';
     html += '<p class="om-csv"><button type="button" id="om-csv">CSV をコピー</button> ' +
-      '<span class="sub" id="om-csv-note">鉄道旅マップの旅の CSV の形（public/csv/ に置くと旅のページになります）</span></p>';
+      '<span class="sub" id="om-csv-note">鉄道旅マップの旅の CSV の形（src/data/csv/ に置くと旅のページになります）</span></p>';
     el.panel.innerHTML = html;
     el.panel.setAttribute('aria-labelledby', 'om-tab-' + current.tab);
     $('om-csv').addEventListener('click', function () { copyCsv(c); });

@@ -45,7 +45,7 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 | `src/content/trips/*.md` | 旅の登録（content collections）。ファイル名が id・URL。`{ title, traveler, csv, description?, period?, ticket?, source?, stays? }` |
 | `src/content/travelers/*.md` | 旅人。今は `me`（自分）だけ |
 | `src/content.config.ts` | 上の2つのスキーマ |
-| `public/csv/*.csv` | 旅ごとの CSV。Markdown が無いファイルも、ファイル名を id・タイトル、traveler を `me` にして自動で旅になる |
+| `src/data/csv/*.csv` | 旅ごとの CSV（`public/` の外なので、公開サイトには出ない。2026-12-28 に `public/csv/` から移した）。Markdown が無いファイルも、ファイル名を id・タイトル、traveler を `me` にして自動で旅になる（公開）。下書きにするときは md に `draft: true` |
 | `src/lib/trips.ts` | `getTripEntries()`（旅の一覧）、`readCsv()`（ビルド時に CSV を読む。公開 CSV はここで取得）、各種 URL |
 | `src/lib/route-resolver.ts` | 経路計算。`routes.js` の CSV 解析・グラフ・ダイクストラ法・駅検索を、ロジックを変えずに移植したもの |
 | `src/lib/trip-data.ts` | `getResolvedTrips()`（全部の旅をビルド中に1回だけ解決）、`getStationPasses()`、`tripBase()`（旅ページの背景） |
@@ -74,13 +74,14 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 
 ### 2.4 CSV の列（routes.js が読むもの）
 
-`route / line / company / from / to / color / comment / user1 / user2 / invalid / date / dep / arr`
+`route / line / company / from / to / color / comment / user1 / user2 / invalid / date / dep / arr / via`
 
 日本語の見出し（経路、路線、事業者、起点、終点、色、コメント、ユーザ名1、ユーザ名2、無効判定、年月日、発車時刻、到着時刻）も使えます。`invalid` が `1` の行は読み込みません。列の順番は自由で、無い列は空として扱います。
 
 - **comment**：区間のコメント。地図では区間の中ほどに付箋で、旅ページの道のりでは区間の下に出る。
+- **via**（2026-12-28 追加。別名 `経由`・`直通`・`継続`）：`1` / `true` / `via` の行は、**CSV の次の行と1本の列車**として、旅ページの「道のり」で1つの区間にまとめる（例：横浜→東京 に via、東京→稲毛 は無印 → 「横浜 ▶ 東京 ▶ 稲毛」）。3行以上の連鎖も可。時刻は先頭の発〜最後の着、コメントと写真はすべて並べる。境目の駅は「乗換」ではなく「通過」になる。経路・距離の計算は行ごとのまま（地図の線・駅ページは変わらない）。最後の行の via は無視する。ライブ表示（`/legacy/`）は連結した行を1本の線で描く。
 - **dep / arr**（2026-11-22 追加）：その区間の発車時刻・到着時刻。書いた行だけ、旅ページの道のりに「博多 9:12発 ▶ 熊本 10:58着」のように出す。`9:05`、`0905`、`9時5分`、`9.05`、全角数字を受け付け、`9:05` の形にそろえる（読めないものはそのまま出す）。24時を過ぎる時刻は `25:10` のように書ける。見出しは `dep`／`depart`／`発車時刻`／`発時刻`／`出発時刻`、`arr`／`arrive`／`到着時刻`／`着時刻`。**「出発」「到着」だけの見出しは from／to の別名**なので、時刻には使えない。
-- リポジトリ内の CSV（`public/csv/`）には `dep,arr` の列を足した。サンプル九州旅行の1日目・2日目には仮の時刻を入れてある（動作確認用で、実際の列車の時刻ではない）。Google スプレッドシートの公開 CSV（sample-sheet）は、シート側で列を足せば読まれる。
+- リポジトリ内の CSV（`src/data/csv/`）には `dep,arr` の列を足した。サンプル九州旅行の1日目・2日目には仮の時刻を入れてある（動作確認用で、実際の列車の時刻ではない）。Google スプレッドシートの公開 CSV（sample-sheet）は、シート側で列を足せば読まれる。
 - ライブ表示（`/legacy/`、元の `routes.js`）は時刻の列を無視する（表示しないだけで、エラーにはならない）。
 
 ### 2.5 データについて確認できていること
@@ -258,7 +259,7 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 // trips: src/content/trips/*.md
 {
   id, traveler, title,
-  csv: string,                                // 公開 CSV の URL か public/csv/ 内のファイル名（今の trips.json と同じ）
+  csv: string,                                // 公開 CSV の URL か src/data/csv/ 内のファイル名（今の trips.json と同じ）
   period?: { start: string; end?: string },   // 省略時は CSV の date 列から出す。'YYYY-MM-DD' または 'YYYY-MM'（ぼかし可）
   ticket?: string,                            // 例：'青春18きっぷ'
   source?: { book: string; pages?: string },  // 作家の旅の出典
@@ -267,7 +268,7 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 ```
 
 - 本文（Markdown）には旅日記を書く。作家の旅には、出典の紹介と短い引用だけを書く。
-- **移行の手順**：`src/data/trips.json` の各項目を `src/content/trips/<slug>.md` に移す。Markdown が無い `public/csv/*.csv` は、今と同じく自動で旅として扱う（traveler は `me`）。移行が済んだら trips.json を消す。
+- **移行の手順**：`src/data/trips.json` の各項目を `src/content/trips/<slug>.md` に移す。Markdown が無い `src/data/csv/*.csv` は、今と同じく自動で旅として扱う（traveler は `me`）。移行が済んだら trips.json を消す。
 - **公開 CSV の扱い**：ビルド時に取得して計算する。シートを直したら再ビルドが必要になる（ホスティング先のデプロイフックで再ビルドできるようにする）。
 - 各行（区間）を解決して、次を出力する。
   - `public/geo/trips/<id>.json`：旅の線（区間ごとの点列、色、距離、コメント位置）
@@ -371,7 +372,7 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 **入れたもの（2026-11-22）**
 
 - 旅人 `src/content/travelers/miyawaki.md`（宮脇俊三、`kind: author`）
-- 旅 `src/content/trips/miyawaki-saicho-katamichi-1978.md`（経路は Google スプレッドシートの公開 CSV から読み込む。2026-11-23 に `public/csv/` のファイルから切り替えた）：『最長片道切符の旅』（1978年10月13日〜12月20日、広尾→枕崎、延べ34日）。経路名は「第1日」〜「第34日」。
+- 旅 `src/content/trips/miyawaki-saicho-katamichi-1978.md`（経路は Google スプレッドシートの公開 CSV から読み込む。2026-11-23 にリポジトリ内の CSV から切り替えた）：『最長片道切符の旅』（1978年10月13日〜12月20日、広尾→枕崎、延べ34日）。経路名は「第1日」〜「第34日」。
 - **根拠**：本の目次（日ごとの経由駅）は確認できていない。日ごとの発着駅・時刻・急行に乗った区間を紹介したブログ（greengreengrass.hatenadiary.jp の「最長片道切符１・２」）をもとに、「同じ駅を二度通らない」条件で路線を当てはめた。たとえば第4日に天北線を使うと、第5日は宗谷線で幌延まで下りて羽幌線に入るしかない、といった推論。
 - **描けている日**：第1〜10日、第11日の前半、第12日、第16〜17日、第18日の前半、第19〜20日、第32〜34日。地図上で約8,052km（全行程 13,319.4km の約6割）。
 - **描いていない区間**（CSV では `invalid=1` にして、発着駅・時刻だけ残してある）
@@ -390,7 +391,7 @@ Astro 5（静的出力、TypeScript）で、**旅1件 = CSV 1つ = 1ページ** 
 
 **元の計画**
 
-- 自分の青春18きっぷ旅を数件入れる（`public/csv/` に CSV を置き、必要なら `src/content/trips/` に Markdown を足す）。
+- 自分の青春18きっぷ旅を数件入れる（`src/data/csv/` に CSV を置き、必要なら `src/content/trips/` に Markdown を足す）。
 - 作家の旅を1〜2件入れる（例：宮脇俊三の旅のうち1つ）。
 - 旧駅名と旧路線名は、**旅に出てきた分だけ** `data/name-aliases.json` に足していく。
 
@@ -486,7 +487,7 @@ Step 5.5 の結果（自分が続けられたか、反応があったか）を�
 
 - Google フォームなど外部のフォームで受け付ける。項目は、旅人名（ペンネーム）、旅の題、「試す」に書いた本文（または公開シートの URL）、伏せる設定、連絡先（任意。直したいとき用）。
 - 「試す」ページから、本文を入れた状態でフォームを開けるようにする。
-- 管理者が手作業で `public/csv/` の CSV と `src/content/trips/`・`src/content/travelers/` の Markdown にしてコミットし、定時ビルドで反映する。手作業が承認を兼ねる。
+- 管理者が手作業で `src/data/csv/` の CSV と `src/content/trips/`・`src/content/travelers/` の Markdown にしてコミットし、定時ビルドで反映する。手作業が承認を兼ねる。
 - 旅人の `kind` は `user`。
 
 **プライバシー**（最初から入れる）

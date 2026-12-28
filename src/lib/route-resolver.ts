@@ -33,6 +33,8 @@ export interface RouteRecord {
   dep: string;
   arr: string;
   invalid: string;
+  /** 直通フラグ（via 列が 1 / true / via）。この行は次の行と1つながりの列車で、旅ページの道のりでは1つの区間にまとめる。経路の計算には使わない */
+  via: boolean;
   /** 写真（photo1〜photo5 列のファイル名か URL と、caption1〜caption5 列の説明。写真が空の組は除く）。経路の計算には使わない */
   photos: Array<{ src: string; caption: string }>;
 }
@@ -49,6 +51,8 @@ const HEADER_ALIAS: Record<string, string[]> = {
   user1: ['user1', 'ユーザ名1', 'ユーザー名1', 'ユーザ1'],
   user2: ['user2', 'ユーザ名2', 'ユーザー名2', 'ユーザ2'],
   invalid: ['invalid', '無効判定', '無効', 'skip'], // 1 の行は読み込まない
+  // 直通（routes.js では連結して1本に描く。経路・距離には関係しない）
+  via: ['via', '経由', '直通', '継続'],
   date: ['date', '年月日', '日付'],
   // 「出発」「到着」は from/to の別名なので、時刻は「発車時刻」「到着時刻」などで書く
   dep: ['dep', 'depart', 'departure', '発車時刻', '発時刻', '出発時刻', '発車'],
@@ -99,7 +103,7 @@ export function rowsToRecords(rows: string[][]): RouteRecord[] {
     const g = (k: string) => (idx[k] >= 0 ? (r[idx[k]] || '').trim() : '');
     return {
       rowNo: i + 2, route: g('route'), line: g('line'), company: g('company'), from: g('from'), to: g('to'),
-      color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), dep: g('dep'), arr: g('arr'), invalid: g('invalid'),
+      color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), dep: g('dep'), arr: g('arr'), invalid: g('invalid'), via: /^(1|true|via)$/i.test(g('via')),
       photos: [1, 2, 3, 4, 5].map((n) => ({ src: g(`photo${n}`), caption: g(`caption${n}`) })).filter((p) => p.src),
     };
   }).filter((r) => r.invalid !== '1' && (r.line || (r.from && r.to)));

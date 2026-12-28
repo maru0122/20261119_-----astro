@@ -15,7 +15,8 @@
         user1: ['user1', 'ユーザ名1', 'ユーザー名1', 'ユーザ1'],
         user2: ['user2', 'ユーザ名2', 'ユーザー名2', 'ユーザ2'],
         invalid: ['invalid', '無効判定', '無効', 'skip'],   // 1 の行は読み込まない
-        date: ['date', '年月日', '日付']
+        date: ['date', '年月日', '日付'],
+        via: ['via', '経由', '直通', '継続']   // 1 / true / via の行は次の行と1つながり（1本に描く）
     };
 
     // ---------- 汎用 ----------
@@ -51,7 +52,7 @@
         if (idx.line < 0 && (idx.from < 0 || idx.to < 0)) throw new Error('見出し行に「line(路線)」列、または from/to 列がありません');
         return rows.slice(1).map((r, i) => {
             const g = k => (idx[k] >= 0 ? (r[idx[k]] || '').trim() : '');
-            return { rowNo: i + 2, route: g('route'), line: g('line'), company: g('company'), from: g('from'), to: g('to'), color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), invalid: g('invalid') };
+            return { rowNo: i + 2, route: g('route'), line: g('line'), company: g('company'), from: g('from'), to: g('to'), color: g('color'), comment: g('comment'), user1: g('user1'), user2: g('user2'), date: g('date'), invalid: g('invalid'), via: /^(1|true|via)$/i.test(g('via')) };
         }).filter(r => r.invalid !== '1' && (r.line || (r.from && r.to)));
     }
 
@@ -422,6 +423,7 @@
         }
 
         const groups = new Map(), warns = [];
+        const nextRec = new Map(recs.map((r, i) => [r, recs[i + 1]])); // via: CSV の次の行
         recs.forEach(rec => {
             const name = rec.route || `${rec.line || ''} ${rec.from}〜${rec.to}`.trim();
             if (!groups.has(name)) groups.set(name, []);
@@ -434,16 +436,49 @@
             const layer = L.featureGroup();
             let color = null, total = 0; const segs = [];
             const labeled = new Set();
-            rows.forEach(rec => {
-                try {
-                    const c = rec.color || auto; color = color || c;
-                    const parts = resolveRecord(rec);
+            // 直通（via）の行は、次の行とつないで1本の線にする（CSV の次の行と続くときだけ）
+            const chains = [];
+            rows.forEach((rec, k) => {
+                if (k > 0 && rows[k - 1].via && nextRec.get(rows[k - 1]) === rec) chains[chains.length - 1].push(rec);
+                else chains.push([rec]);
+            });
+            chains.forEach(chain => {
+                const done = []; // 経路が解けた行: { rec, parts, c }
+                chain.forEach(rec => {
+                    try {
+                        const c = rec.color || auto; color = color || c;
+                        done.push({ rec, parts: resolveRecord(rec), c });
+                    } catch (e) {
+                        const m = `行${rec.rowNo}: ${e.message}`; console.warn(m); warns.push(m);
+                    }
+                });
+                if (!done.length) return;
+                const first = done[0].rec;
+                const single = done.length === 1;
+                const nodeText = single ? `${first.from}${first.from || first.to ? '〜' : ''}${first.to}` : [first.from, ...done.map(d => d.rec.to)].join('〜');
+                const lineText = [...new Set(done.map(d => d.rec.line).filter(Boolean))].join('・');
+                const popupHead = `<b>${esc(name)}</b>${first.date ? '<br>' + esc(first.date) : ''}${first.user1 || first.user2 ? '<br>' + esc([first.user1, first.user2].filter(Boolean).join(' / ')) : ''}`;
+                const popupRange = single ? `${esc(first.from)}${first.from || first.to ? '〜' : '全線'}${esc(first.to)}` : esc(nodeText);
+                const addLine = (pts, c) => {
+                    const pl = L.polyline(pts, { color: c, weight: 6, opacity: 0.95, renderer: routeRenderer });
+                    pl.bindPopup(`${popupHead}<br>${esc(lineText || '(路線自動)')} ${popupRange}`);
+                    pl.bindTooltip(`${esc(name)}　${lineText ? esc(lineText) + ' ' : ''}${esc(nodeText)}`, { sticky: true, className: 'line-hover' });
+                    layer.addLayer(pl);
+                };
+                // 全部の行が1本の線で、色も同じなら、つないで1本に描く（つなぎ目で重なる点は1つにする）
+                const mergeable = !single && done.every(d => d.parts.length === 1 && d.c === done[0].c);
+                if (mergeable) {
+                    const pts = [];
+                    done.forEach(d => d.parts[0].forEach((p, i) => {
+                        const prev = pts[pts.length - 1];
+                        if (!(i === 0 && prev && key([prev[1], prev[0]]) === key([p[1], p[0]]))) pts.push(p);
+                    }));
+                    addLine(pts, done[0].c);
+                }
+                done.forEach(({ rec, parts, c }) => {
                     parts.forEach(pts => {
                         total += pathLength(pts); segs.push({ pts, color: c });
-                        const pl = L.polyline(pts, { color: c, weight: 6, opacity: 0.95, renderer: routeRenderer });
-                        pl.bindPopup(`<b>${esc(name)}</b>${rec.date ? '<br>' + esc(rec.date) : ''}${rec.user1 || rec.user2 ? '<br>' + esc([rec.user1, rec.user2].filter(Boolean).join(' / ')) : ''}<br>${esc(rec.line || '(路線自動)')} ${esc(rec.from)}${rec.from || rec.to ? '〜' : '全線'}${esc(rec.to)}`);
-                        pl.bindTooltip(`${esc(name)}　${rec.line ? esc(rec.line) + ' ' : ''}${esc(rec.from)}${rec.from || rec.to ? '〜' : ''}${esc(rec.to)}`, { sticky: true, className: 'line-hover' });
-                        layer.addLayer(pl);
+                        if (!mergeable) addLine(pts, c);
                     });
                     // 起点・終点の駅名を大きく表示（同一経路内の同じ地点は1回だけ）
                     if (rec.from && rec.to && parts.length === 1) {
@@ -464,9 +499,7 @@
                         layer.addLayer(L.tooltip({ permanent: true, direction: 'top', offset: [0, -6], className: 'route-comment', opacity: 1 })
                             .setLatLng(mid).setContent(esc(rec.comment).replace(/\n/g, '<br>')));
                     }
-                } catch (e) {
-                    const m = `行${rec.rowNo}: ${e.message}`; console.warn(m); warns.push(m);
-                }
+                });
             });
             if (layer.getLayers().length) { routeGroup.addLayer(layer); routes.push({ name, color: color || auto, layer, total, segs }); }
         });

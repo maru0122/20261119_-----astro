@@ -16,14 +16,14 @@ const ids = process.argv.slice(2).length
   ? process.argv.slice(2)
   : fs.readdirSync(TRIPS_DIR).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''));
 
-// 旅の md の csv（URL か public/csv/ のファイル名）を読む
+// 旅の md の csv（URL か src/data/csv/ のファイル名）を読む
 async function readTripCsv(id: string): Promise<string | null> {
   const mdFile = path.join(TRIPS_DIR, `${id}.md`);
   if (!fs.existsSync(mdFile)) { console.error(`✗ ${id}: ${mdFile} がありません`); return null; }
   const m = fs.readFileSync(mdFile, 'utf8').match(/^csv:\s*['"]?([^'"\r\n]+?)['"]?\s*$/m);
   if (!m) { console.error(`✗ ${id}: md に csv がありません`); return null; }
   const csv = m[1];
-  if (!/^https?:\/\//.test(csv)) return fs.readFileSync(path.resolve('public/csv', csv), 'utf8');
+  if (!/^https?:\/\//.test(csv)) return fs.readFileSync(path.resolve('src/data/csv', csv), 'utf8');
   const res = await fetch(csv, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`CSV の取得に失敗: HTTP ${res.status}`);
   return res.text();
