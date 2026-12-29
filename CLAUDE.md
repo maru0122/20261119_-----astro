@@ -21,6 +21,7 @@
 - kind（author / me / user）は md だけで決める。シートのプロフィール（name / description / sources）は md より優先する。
 - 同じ id の md の旅とシートの旅があれば md を使う。シートの旅の本文は src/content/notes/<旅のid>.md。
 - 読み取りの共通部分は src/lib/sheets.ts（スクリプトとサイトの両方が使う。Astro に頼らない）。
+- シートの路線候補と駅 ID は docs/sheet-template/lines-dropdown.gs（Apps Script）。駅マスタ.csv は `node scripts/station-master.ts` で作る（駅データを変えたら作り直す）。normStation を変えるときは .gs も直す。
 
 ## 旅の CSV
 - リポジトリ内の CSV は src/data/csv/（public/ の外。公開サイトには出ない）。md の無い CSV は自動で旅になり公開される。下書きにするときは src/content/trips/ に md を作って draft: true を書く（ファイル名の「_」は下書きの印ではない）。
